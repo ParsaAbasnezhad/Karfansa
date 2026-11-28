@@ -8,6 +8,7 @@ import { formatNumber } from '@/lib/format'
 import { BusinessIcon, type BusinessIconName } from './BusinessIcons'
 import { OpportunityForm, ProfilePanel } from './BusinessForms'
 import { BusinessVerificationPanel } from './BusinessVerificationPanel'
+import { TransportationGalleryManager } from './TransportationGalleryManager'
 import {
   ActivityPanel,
   EmptyState,
@@ -48,6 +49,8 @@ type Dashboard = {
   can_submit_verification: boolean
   can_manage_members: boolean
   can_manage_trade: boolean
+  transportation_company_id?: string | null
+  can_manage_transportation_gallery?: boolean
   listings_total: number
   inquiries_new: number
   opportunities_total: number
@@ -56,7 +59,7 @@ type Dashboard = {
 type Member = { id: string; display_name: string; role: string; status: string }
 type Profile = Record<string, string | number | boolean | null>
 type Section =
-  'overview' | 'profile' | 'listings' | 'inquiries' | 'trade' | 'members' | 'verification'
+  'overview' | 'profile' | 'listings' | 'inquiries' | 'trade' | 'members' | 'verification' | 'fleet'
 type NavItem = { id: Section; label: string; icon: BusinessIconName }
 
 const memberRoles: Record<string, string> = {
@@ -158,13 +161,14 @@ export function BusinessDashboardPage() {
   const [error, setError] = useState('')
   const [rangeDays, setRangeDays] = useState<7 | 30>(7)
   const sectionValue = params.get('section')
-  const section: Section = [
+  const requestedSection: Section = [
     'profile',
     'listings',
     'inquiries',
     'trade',
     'members',
     'verification',
+    'fleet',
   ].includes(sectionValue ?? '')
     ? (sectionValue as Section)
     : 'overview'
@@ -211,7 +215,7 @@ export function BusinessDashboardPage() {
     queryKey: ['business', 'inquiries', 'submitted'],
     queryFn: ({ signal }) =>
       apiGet<Inquiry[]>('/v1/services/inquiries/submitted', undefined, signal),
-    enabled: hasIdentity && section === 'inquiries',
+    enabled: hasIdentity && requestedSection === 'inquiries',
   })
   const profile = useQuery({
     queryKey: ['business', 'profile', data?.kind, data?.id],
@@ -239,7 +243,7 @@ export function BusinessDashboardPage() {
     queryKey: ['business', 'members', identityKey],
     queryFn: ({ signal }) =>
       apiGet<Member[]>(`/v1/business/organizations/${active?.id}/members`, undefined, signal),
-    enabled: hasIdentity && Boolean(data?.can_manage_members) && section === 'members',
+    enabled: hasIdentity && Boolean(data?.can_manage_members) && requestedSection === 'members',
   })
   const scopedInquiries = useMemo(() => {
     const ids = new Set((listings.data ?? []).map((item) => item.id))
@@ -251,6 +255,14 @@ export function BusinessDashboardPage() {
     data?.can_publish &&
     (data.kind !== 'organization' || (profile.isSuccess && profile.data?.is_active !== false)),
   )
+  const canManageFleet = Boolean(
+    data?.kind === 'organization' &&
+    active?.kind === 'organization' &&
+    data.transportation_company_id &&
+    data.can_manage_transportation_gallery,
+  )
+  const section: Section =
+    requestedSection === 'fleet' && !canManageFleet ? 'overview' : requestedSection
   const nav: NavItem[] = [
     { id: 'overview', label: 'نمای مدیریتی', icon: 'grid' },
     { id: 'listings', label: 'محصولات و خدمات', icon: 'package' },
@@ -259,6 +271,9 @@ export function BusinessDashboardPage() {
       ? [{ id: 'trade', label: 'فرصت‌های تجاری', icon: 'trade' } as NavItem]
       : []),
     { id: 'profile', label: 'پروفایل کسب‌وکار', icon: 'building' },
+    ...(canManageFleet
+      ? [{ id: 'fleet', label: 'تصاویر ناوگان و تجهیزات', icon: 'package' } as NavItem]
+      : []),
     { id: 'verification', label: 'تأیید و مدارک', icon: 'shield' },
     ...(data?.can_manage_members
       ? [{ id: 'members', label: 'اعضا و دسترسی‌ها', icon: 'users' } as NavItem]
@@ -368,15 +383,19 @@ export function BusinessDashboardPage() {
   const pageTitle =
     section === 'profile'
       ? 'پروفایل کسب‌وکار'
-      : section === 'verification'
-        ? 'تأیید و مدارک'
-        : 'مرکز مدیریت کسب‌وکار'
+      : section === 'fleet'
+        ? 'مدیریت تصاویر ناوگان و تجهیزات'
+        : section === 'verification'
+          ? 'تأیید و مدارک'
+          : 'مرکز مدیریت کسب‌وکار'
   const pageDescription =
     section === 'profile'
       ? `اطلاعات و تصویر ${data.label || 'هویت فعال'} را مدیریت کنید.`
-      : section === 'verification'
-        ? `وضعیت بررسی و مدارک ${data.label || 'هویت فعال'} را دنبال کنید.`
-        : `فعالیت‌ها، فرصت‌ها و عملکرد ${data.label || 'کسب‌وکار'} را دنبال کنید.`
+      : section === 'fleet'
+        ? `تصاویر واقعی ناوگان و تجهیزات ${data.label || 'شرکت'} را مدیریت کنید.`
+        : section === 'verification'
+          ? `وضعیت بررسی و مدارک ${data.label || 'هویت فعال'} را دنبال کنید.`
+          : `فعالیت‌ها، فرصت‌ها و عملکرد ${data.label || 'کسب‌وکار'} را دنبال کنید.`
   const publicProfilePath =
     data.kind === 'organization'
       ? profile.data?.slug
@@ -726,6 +745,12 @@ export function BusinessDashboardPage() {
                   </section>
                 )}
               </div>
+            )}
+            {section === 'fleet' && canManageFleet && data.transportation_company_id && (
+              <TransportationGalleryManager
+                key={identityKey}
+                companyId={data.transportation_company_id}
+              />
             )}
             {section === 'verification' && (
               <div className="bos-detail-grid bos-focused-detail">

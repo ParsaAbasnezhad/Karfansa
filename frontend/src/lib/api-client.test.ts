@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiGet, apiPatch, apiPost, toQueryString } from './api-client'
+import {
+  ApiError,
+  apiGet,
+  apiPatch,
+  apiPost,
+  apiSendFormWithProgress,
+  toQueryString,
+} from './api-client'
 
 describe('toQueryString', () => {
   it('skips empty values and encodes the rest', () => {
@@ -30,7 +37,10 @@ describe('real API mode', () => {
 
   it('throws ApiError with the status on failure', async () => {
     useFetch({ ok: false, status: 500, json: async () => ({ detail: 'x' }) })
-    await expect(apiGet('/v1/home/slides/')).rejects.toMatchObject({ name: 'ApiError', status: 500 })
+    await expect(apiGet('/v1/home/slides/')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 500,
+    })
     await expect(apiGet('/v1/home/slides/')).rejects.toBeInstanceOf(ApiError)
   })
 
@@ -51,6 +61,52 @@ describe('real API mode', () => {
     const init = fetchMock.mock.calls[0]![1] as RequestInit
     expect(init.method).toBe('PATCH')
     expect((init.headers as Record<string, string>)['X-CSRFToken']).toBe('patch-token')
+  })
+
+  it('sends multipart uploads with CSRF and reports progress', async () => {
+    document.cookie = 'csrftoken=gallery-token'
+    vi.stubEnv('VITE_USE_MOCK', 'false')
+    class UploadRequest {
+      static last: UploadRequest
+      upload = { onprogress: (_event: ProgressEvent) => {} }
+      onload = () => {}
+      onerror = () => {}
+      onabort = () => {}
+      status = 201
+      responseText = '{"id":"image-1"}'
+      headers: Record<string, string> = {}
+      body: FormData | null = null
+      method = ''
+      path = ''
+      constructor() {
+        UploadRequest.last = this
+      }
+      open(method: string, path: string) {
+        this.method = method
+        this.path = path
+      }
+      setRequestHeader(name: string, value: string) {
+        this.headers[name] = value
+      }
+      send(body: FormData) {
+        this.body = body
+        this.upload.onprogress({ lengthComputable: true, loaded: 1, total: 2 } as ProgressEvent)
+        this.onload()
+      }
+    }
+    vi.stubGlobal('XMLHttpRequest', UploadRequest)
+    const form = new FormData()
+    form.set('upload', new File(['image'], 'fleet.png', { type: 'image/png' }))
+    const onProgress = vi.fn()
+
+    await expect(
+      apiSendFormWithProgress('/v1/transport-companies/my-gallery/', 'POST', form, onProgress),
+    ).resolves.toEqual({ id: 'image-1' })
+    expect(UploadRequest.last.method).toBe('POST')
+    expect(UploadRequest.last.path).toBe('/api/v1/transport-companies/my-gallery/')
+    expect(UploadRequest.last.headers['X-CSRFToken']).toBe('gallery-token')
+    expect(UploadRequest.last.body).toBe(form)
+    expect(onProgress.mock.calls.map(([value]) => value)).toEqual([50, 100])
   })
 
   it('fetches a CSRF token before the first POST', async () => {

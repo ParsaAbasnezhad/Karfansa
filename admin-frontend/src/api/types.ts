@@ -54,6 +54,7 @@ export interface ResourceDescriptor {
   permissions?: { view: boolean; create: boolean; update: boolean; delete: boolean; export: boolean }
   inlines?: InlineSpec[]
   uploadable_fields?: string[]
+  transport_gallery_view?: boolean
 }
 
 export type RecordValue = string | number | boolean | null | Record<string, unknown> | unknown[]

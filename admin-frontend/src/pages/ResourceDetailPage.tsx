@@ -7,6 +7,7 @@ import { authApi } from '@/api/auth'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Loading } from '@/components/ui'
 import { useToast } from '@/components/ToastProvider'
 import { InlinePanel } from '@/components/InlinePanel'
+import { TransportGalleryAdmin } from '@/components/TransportGalleryAdmin'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { formatValue } from '@/lib/format'
 import { useResources } from '@/layouts/ControlLayout'
@@ -127,6 +128,7 @@ export default function ResourceDetailPage() {
         <Button type="submit" disabled={ticketReply.isPending || !ticketMessage.trim() || !ticketPassword || (mfaRequired && !ticketCode)}><Send size={16} />{ticketReply.isPending ? 'در حال ثبت…' : ticketInternal ? 'ثبت یادداشت داخلی' : 'ارسال پاسخ'}</Button>
       </form>}
     </Card>}
+    {slug === 'transportation.transportcompany' && descriptor.transport_gallery_view && <TransportGalleryAdmin companyId={id} />}
     {(descriptor.inlines ?? []).map((inline) => <InlinePanel key={inline.key} slug={slug} id={id} inline={inline} childDescriptor={descriptors.data?.find((item) => item.slug === inline.child_slug)} />)}
     <Card className="detail-card"><div className="section-head"><h2>جزئیات پرونده</h2><span>شناسه {id}</span></div><dl className="detail-grid">{descriptor.fields.map((field) => <div key={field.name}><dt>{field.label}</dt><dd>{formatValue(record[`${field.name}_label`] ?? record[field.name])}</dd></div>)}</dl></Card>
     {Array.isArray(record._history) && <Card className="detail-card"><div className="section-head"><h2>تاریخچه فعالیت</h2><Clock3 size={18} /></div><div className="history-list">{record._history.map((event, index) => <pre key={index}>{formatValue(event)}</pre>)}</div></Card>}

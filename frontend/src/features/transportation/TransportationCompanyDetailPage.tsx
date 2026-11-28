@@ -15,6 +15,8 @@ import {
 } from '@/features/directory/detail-shared'
 import { ApiError, apiGet } from '@/lib/api-client'
 import { transportCategoryIcon, transportCategoryTitle } from './icons'
+import { TransportCompanyMark } from './TransportCompanyMark'
+import { FleetGallery } from './FleetGallery'
 import { emailHref, instagramHref, phoneHref, telegramHref, websiteHref } from './contact-links'
 import type { TransportCompanyDetail } from './types'
 import './transportation.css'
@@ -45,7 +47,7 @@ function ContactCard({
         <span>{label}</span>
         <strong dir={icon === 'phone' || icon === 'mail' ? 'ltr' : undefined}>{value}</strong>
       </span>
-      {external && <Icon className="tx-contact-external" name="arrow-up" />}
+      {external && <Icon className="tx-contact-external" name="external-link" />}
     </a>
   )
 }
@@ -68,12 +70,13 @@ export function TransportationCompanyDetailPage() {
   useDocumentTitle(item?.name, 'پروفایل شرکت حمل‌ونقل | کارفنسا')
 
   const primary = item?.transport_types[0]
+  const galleryImages = item?.gallery_images ?? []
   const place = useMemo(
     () => (item ? joinPlace(item.province?.name_fa, item.city?.name_fa) : ''),
     [item],
   )
   const international = Boolean(item?.origin_countries.length || item?.destination_countries.length)
-  const domestic = Boolean(item?.service_provinces.length || item?.province)
+  const domestic = Boolean(item?.service_provinces.length)
   const services = useMemo(() => {
     if (!item) return []
     const rows: Array<{ code: string; title: string; body: string; type: string }> =
@@ -113,6 +116,7 @@ export function TransportationCompanyDetailPage() {
   const tabs = [
     { id: 'about', label: 'معرفی شرکت' },
     ...(services.length ? [{ id: 'services', label: 'خدمات حمل‌ونقل' }] : []),
+    ...(galleryImages.length ? [{ id: 'gallery', label: 'ناوگان و تجهیزات' }] : []),
     ...(item &&
     (item.service_provinces.length ||
       item.origin_countries.length ||
@@ -139,7 +143,10 @@ export function TransportationCompanyDetailPage() {
     return (
       <section className="kd-page tx-detail" dir="rtl">
         <Breadcrumb
-          items={[{ label: 'حمل‌ونقل', to: '/transportation/companies' }, { label: 'پروفایل' }]}
+          items={[
+            { label: 'شرکت‌های حمل‌ونقل', to: '/transportation/companies' },
+            { label: 'پروفایل' },
+          ]}
         />
         {notFound ? (
           <DirectoryEmpty
@@ -180,45 +187,42 @@ export function TransportationCompanyDetailPage() {
   return (
     <section className="kd-page tx-detail" dir="rtl">
       <Breadcrumb
-        items={[{ label: 'حمل‌ونقل', to: '/transportation/companies' }, { label: item.name }]}
+        items={[
+          { label: 'کارفنسا', to: '/' },
+          { label: 'شرکت‌های حمل‌ونقل', to: '/transportation/companies' },
+          { label: item.name },
+        ]}
       />
 
-      <header className="tx-corporate-hero">
-        <div className="tx-corporate-cover">
-          {item.cover_image && <img src={item.cover_image} alt="" fetchPriority="high" />}
-          <span className="tx-cover-caption">حمل‌ونقل و لجستیک</span>
-        </div>
-        <div className="tx-corporate-panel">
-          <div className="tx-corporate-mark">
-            {item.logo ? <img src={item.logo} alt="" /> : item.name.trim().slice(0, 1) || 'ک'}
-          </div>
-          <div className="tx-corporate-meta">
-            {primary && <span className="tx-corporate-specialty">{primary.name_fa}</span>}
+      <header className="tx-profile-head">
+        <TransportCompanyMark logo={item.logo} name={item.name} code={primary?.code} size="lg" />
+        <div className="tx-profile-copy">
+          <div className="tx-profile-meta">
+            {primary && (
+              <span className="tx-chip-cat">
+                <img src={transportCategoryIcon(primary.code)} alt="" width={18} height={18} />
+                {primary.name_fa}
+              </span>
+            )}
             {item.is_verified && (
-              <span className="tx-corporate-verified">
+              <span className="tx-verified">
                 <Icon name="badge-check" />
                 تأییدشده
               </span>
             )}
           </div>
           <h1>{item.name}</h1>
-          {item.english_name && <p className="tx-corporate-english">{item.english_name}</p>}
+          {item.english_name && <p className="tx-profile-english">{item.english_name}</p>}
           {place && (
-            <p className="tx-corporate-place">
+            <p className="tx-profile-place">
               <Icon name="pin" />
               {place}
             </p>
           )}
-          {item.description && (
-            <p className="tx-corporate-lead">
-              {item.description.length > 180
-                ? `${item.description.slice(0, 180)}…`
-                : item.description}
-            </p>
-          )}
-          <div className="tx-corporate-actions">
+          <div className="tx-profile-actions">
             <button className="dir-button" type="button" onClick={() => scrollTo('contact')}>
               ارتباط با شرکت
+              <Icon name="arrow-l" />
             </button>
             <ShareButton title={item.name} />
           </div>
@@ -269,11 +273,17 @@ export function TransportationCompanyDetailPage() {
                       {website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
                     </a>
                   </span>
-                  <Icon name="arrow-up" />
+                  <Icon name="external-link" />
                 </div>
               )}
             </div>
           </ResponsiveSection>
+
+          {galleryImages.length > 0 && (
+            <ResponsiveSection id="gallery" title="ناوگان و تجهیزات حمل‌ونقل">
+              <FleetGallery images={galleryImages} />
+            </ResponsiveSection>
+          )}
 
           {services.length > 0 && (
             <ResponsiveSection id="services" title="خدمات حمل‌ونقل" count={services.length}>
@@ -343,7 +353,9 @@ export function TransportationCompanyDetailPage() {
               )}
             </ResponsiveSection>
           )}
+        </div>
 
+        <div className="kd-sidebar">
           <ResponsiveSection id="contact" title="ارتباط و درخواست همکاری">
             <div className="tx-contact-section">
               <p>
@@ -363,9 +375,7 @@ export function TransportationCompanyDetailPage() {
                       value={item.mobile}
                     />
                   )}
-                  {email && (
-                    <ContactCard href={email} icon="mail" label="ایمیل" value={item.email} />
-                  )}
+                  {email && <ContactCard href={email} icon="mail" label="ایمیل" value={item.email} />}
                   {telegram && (
                     <ContactCard
                       href={telegram}
@@ -391,6 +401,10 @@ export function TransportationCompanyDetailPage() {
                   <span>راه ارتباطی مستقیمی برای این شرکت ثبت نشده است.</span>
                 </div>
               )}
+
+              <div className="tx-contact-actions">
+                <ShareButton title={item.name} />
+              </div>
             </div>
           </ResponsiveSection>
         </div>

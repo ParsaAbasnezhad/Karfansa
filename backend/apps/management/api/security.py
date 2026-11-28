@@ -421,6 +421,11 @@ def permission_options(request: HttpRequest) -> list[PermissionOption]:
                 code=code, label=f"{spec.title} · {verbs.get(action, action)}", group=spec.group,
             )
     special = (
+        ("transportation.transportcompanyimage.create", "تصاویر ناوگان · بارگذاری", "transportation"),
+        ("transportation.transportcompanyimage.update", "تصاویر ناوگان · ویرایش", "transportation"),
+        ("transportation.transportcompanyimage.delete", "تصاویر ناوگان · حذف", "transportation"),
+        ("transportation.transportcompanyimage.approve", "تصاویر ناوگان · تأیید انتشار", "transportation"),
+        ("transportation.transportcompanyimage.reject", "تصاویر ناوگان · رد انتشار", "transportation"),
         ("management.dashboard.view", "داشبورد · مشاهده", "system"),
         ("management.systemhealth.view", "سلامت سامانه · مشاهده", "system"),
         ("management.adminprofile.manage_permissions", "مدیران · مدیریت مجوز", "security"),

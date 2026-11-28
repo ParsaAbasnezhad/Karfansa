@@ -2,23 +2,25 @@ import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useIranProvinces, useProvinceCities } from '@/features/account/geography'
+import transportationHero from '@/assets/section-heroes/transportation-banner.svg'
 import {
   DirectoryEmpty,
   DirectoryError,
+  DirectoryHero,
   DirectorySearch,
   DirectoryShell,
-  DirectorySkeleton,
   DirectoryToolbar,
   Pagination,
   VerifiedBadge,
 } from '@/features/directory/shared'
 import { useDocumentTitle } from '@/features/directory/detail-shared'
 import { Icon } from '@/features/home/icons'
-import roadHero from '@/assets/transportation/road.webp'
 import { ApiError, apiGet } from '@/lib/api-client'
 import { formatNumber } from '@/lib/format'
 import { URLS } from '@/lib/site'
 import { TRANSPORT_CATEGORY_ORDER, transportCategoryIcon, transportCategoryTitle } from './icons'
+import { TransportCardSkeleton } from './TransportCardSkeleton'
+import { TransportCompanyMark } from './TransportCompanyMark'
 import {
   emptyTransportFilters,
   transportFilterCount,
@@ -32,22 +34,10 @@ import './transportation.css'
 const PAGE_SIZE = 12
 
 const SERVICE_OPTIONS = [
-  { value: 'tracking_available', label: 'ردیابی محموله' },
-  { value: 'insurance_available', label: 'بیمه بار' },
-  { value: 'customs_services', label: 'خدمات گمرکی' },
+  { value: 'tracking_available', label: 'ردیابی محموله', icon: 'route' },
+  { value: 'insurance_available', label: 'بیمه بار', icon: 'shield-check' },
+  { value: 'customs_services', label: 'خدمات گمرکی', icon: 'box' },
 ] as const
-
-const HERO_MODES = [
-  { code: 'road', fallback: 'حمل جاده‌ای', hint: 'باربری و کامیونی' },
-  { code: 'sea', fallback: 'حمل دریایی', hint: 'کانتینری و فله' },
-  { code: 'air', fallback: 'حمل هوایی', hint: 'محموله‌های فوری' },
-] as const
-
-const HERO_POINTS = [
-  'پروفایل شرکت‌های تأییدشده',
-  'فیلتر بر اساس مسیر و خدمات',
-  'درخواست همکاری مستقیم',
-]
 
 function serviceLabel(value: string) {
   return SERVICE_OPTIONS.find((item) => item.value === value)?.label ?? value
@@ -58,59 +48,62 @@ function placeLabel(item: TransportCompanyCard) {
 }
 
 function coverageLabel(item: TransportCompanyCard) {
-  const labels: string[] = []
-  if (item.customs_services) labels.push('گمرک')
-  if (item.tracking_available) labels.push('ردیابی')
-  if (item.insurance_available) labels.push('بیمه')
+  const labels: Array<{ label: string; icon: string }> = []
+  if (item.customs_services) labels.push({ label: 'گمرک', icon: 'box' })
+  if (item.tracking_available) labels.push({ label: 'ردیابی', icon: 'route' })
+  if (item.insurance_available) labels.push({ label: 'بیمه', icon: 'shield-check' })
   return labels
 }
 
 function CompanyCard({ item }: { item: TransportCompanyCard }) {
   const primary = item.transport_types[0]
-  const fallback = transportCategoryIcon(primary?.code || 'multimodal')
-  const [coverFailed, setCoverFailed] = useState(false)
   const place = placeLabel(item)
   const services = coverageLabel(item)
 
   return (
-    <Link className="tx-card" to={`/transportation/companies/${encodeURIComponent(item.slug)}`}>
-      <div className="tx-card-cover">
-        {item.cover_image && !coverFailed ? (
-          <img
-            className="cover"
-            src={item.cover_image}
-            alt=""
-            loading="lazy"
-            onError={() => setCoverFailed(true)}
-          />
-        ) : (
-          <img className="fallback" src={fallback} alt="" />
-        )}
-        <span className="tx-card-logo" aria-hidden="true">
-          {item.logo ? <img src={item.logo} alt="" /> : item.name.slice(0, 1)}
-        </span>
-      </div>
-      <div className="tx-card-body">
-        <div className="tx-chips">
-          {primary && <span className="dir-chip">{primary.name_fa}</span>}
-          <VerifiedBadge show={item.is_verified} />
+    <Link
+      className="tx-card"
+      to={`/transportation/companies/${encodeURIComponent(item.slug)}`}
+    >
+      <div className="tx-card-head">
+        <TransportCompanyMark logo={item.logo} name={item.name} code={primary?.code} size="md" />
+        <div className="tx-card-titles">
+          <h2>{item.name}</h2>
+          {primary && (
+            <p className="tx-card-cat">
+              <img src={transportCategoryIcon(primary.code)} alt="" width={18} height={18} />
+              <span>{primary.name_fa}</span>
+            </p>
+          )}
         </div>
-        <h2>{item.name}</h2>
-        <p>{item.description || 'معرفی کوتاهی برای این شرکت ثبت نشده است.'}</p>
-        <p className="dir-identity-place">
-          <Icon name="pin" />
-          <span>{place || 'محل فعالیت ثبت نشده'}</span>
-        </p>
-        {services.length > 0 && (
-          <div className="tx-chips">
-            {services.map((label) => (
-              <span className="dir-chip" key={label}>
-                {label}
-              </span>
-            ))}
-          </div>
-        )}
+        <VerifiedBadge show={item.is_verified} />
       </div>
+
+      <p className="tx-card-place">
+        <Icon name="pin" />
+        <span>{place || 'محل فعالیت ثبت نشده'}</span>
+      </p>
+
+      <p className="tx-card-desc">
+        {item.description || 'معرفی کوتاهی برای این شرکت ثبت نشده است.'}
+      </p>
+
+      {(services.length > 0 || item.transport_types.length > 1) && (
+        <div className="tx-chips tx-card-tags">
+          {item.transport_types.slice(1).map((mode) => (
+            <span className="dir-chip" key={mode.code}>
+              {mode.name_fa}
+            </span>
+          ))}
+          {services.map((service) => (
+            <span className="dir-chip tx-chip-service" key={service.label}>
+              <Icon name={service.icon} />
+              {service.label}
+            </span>
+          ))}
+        </div>
+      )}
+
       <div className="tx-card-foot">
         <span>مشاهده پروفایل شرکت</span>
         <Icon name="chev-l" />
@@ -343,13 +336,6 @@ export function TransportationCompaniesPage() {
   if (state.verified === 'true')
     chips.push({ key: 'verified', label: 'فقط تأییدشده', clear: { verified: '' } })
 
-  const onHeroSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const q = String(new FormData(event.currentTarget).get('q') ?? '').trim()
-    write({ ...state, q, page: 1 })
-    document.getElementById('tx-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
   const filters = (
     <TransportFiltersForm
       title="پالایش شرکت‌های حمل‌ونقل"
@@ -363,97 +349,21 @@ export function TransportationCompaniesPage() {
   )
 
   return (
-    <section className="tx-page dir-page" dir="rtl">
-      <header className="tx-hero">
-        <div className="tx-hero-bg" aria-hidden="true">
-          <img className="tx-hero-image" src={roadHero} alt="" />
-          <svg
-            className="tx-routes"
-            viewBox="0 0 800 340"
-            preserveAspectRatio="xMidYMid slice"
-            fill="none"
-          >
-            <path
-              className="route"
-              pathLength={1}
-              d="M30 250 C200 60, 380 300, 770 80"
-              stroke="rgba(242,140,40,.5)"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-            <path
-              className="route r2"
-              pathLength={1}
-              d="M60 90 C260 210, 460 40, 760 250"
-              stroke="rgba(255,255,255,.32)"
-              strokeWidth="1.3"
-              strokeLinecap="round"
-            />
-            <g className="node" fill="#f28c28">
-              <circle cx="770" cy="80" r="4" />
-              <circle cx="760" cy="250" r="4" />
-              <circle cx="30" cy="250" r="3" />
-              <circle cx="60" cy="90" r="3" />
-            </g>
-          </svg>
-        </div>
-
-        <div className="tx-hero-copy">
-          <p className="tx-kicker">دایرکتوری لجستیک کارفنسا</p>
-          <h1>شبکه شرکت‌های حمل‌ونقل و لجستیک</h1>
-          <p>
-            شرکت‌های معتبر حمل‌ونقل، باربری و خدمات لجستیکی را کشف کنید و همکاری‌های تجاری جدید
-            بسازید.
-          </p>
-          <form className="tx-hero-search" role="search" onSubmit={onHeroSearch}>
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-            <input
-              key={state.q}
-              name="q"
-              type="search"
-              defaultValue={state.q}
-              placeholder="نام شرکت حمل‌ونقل را جست‌وجو کنید"
-              aria-label="جست‌وجوی شرکت حمل‌ونقل"
-              autoComplete="off"
-            />
-            <button type="submit">جست‌وجو</button>
-          </form>
-          <div className="tx-hero-actions">
-            <Link className="dir-button is-ghost" to={URLS.registerTransport}>
-              ثبت شرکت حمل‌ونقل
-            </Link>
-          </div>
-          <ul className="tx-hero-points">
-            {HERO_POINTS.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-        </div>
-
-        <aside className="tx-hero-panel" aria-hidden="true">
-          {HERO_MODES.map((mode) => (
-            <div className="tx-mode" key={mode.code}>
-              <img src={transportCategoryIcon(mode.code)} alt="" />
-              <div>
-                <strong>{transportCategoryTitle(mode.code, mode.fallback)}</strong>
-                <span>{mode.hint}</span>
-              </div>
-            </div>
-          ))}
-        </aside>
-      </header>
+    <section className="tx-page dir-page dir-page--board" dir="rtl">
+      <DirectoryHero
+        heroImage={transportationHero}
+        kicker="دایرکتوری لجستیک کارفنسا"
+        title="شرکت‌های حمل‌ونقل کارفنسا"
+        subtitle="شرکت‌های حمل‌ونقل را بر اساس نوع فعالیت، موقعیت و خدمات پیدا کنید."
+        search={
+          <DirectorySearch
+            value={state.q}
+            busy={query.isFetching}
+            placeholder="نام شرکت، خدمات یا موقعیت"
+            onSearch={(q) => write({ ...state, q, page: 1 })}
+          />
+        }
+      />
 
       <div className="tx-section-head">
         <h2>دسته‌بندی بر اساس نوع حمل</h2>
@@ -484,7 +394,9 @@ export function TransportationCompaniesPage() {
               })
             }
           >
-            <img src={transportCategoryIcon(item.code)} alt="" width={52} height={52} />
+            <span className="tx-cat-icon">
+              <img src={transportCategoryIcon(item.code)} alt="" width={52} height={52} />
+            </span>
             <strong>{item.name_fa}</strong>
             <span>{formatNumber(item.company_count ?? 0)} شرکت</span>
           </button>
@@ -500,12 +412,6 @@ export function TransportationCompaniesPage() {
       >
         <div id="tx-results" className={query.isFetching ? 'dir-results is-busy' : 'dir-results'}>
           <div className="tx-toolbar">
-            <DirectorySearch
-              value={state.q}
-              busy={query.isFetching}
-              placeholder="جست‌وجو با نام شرکت"
-              onSearch={(q) => write({ ...state, q, page: 1 })}
-            />
             <DirectoryToolbar
               busy={query.isFetching && !query.isLoading}
               label={
@@ -547,7 +453,7 @@ export function TransportationCompaniesPage() {
             </div>
           )}
           {query.isLoading ? (
-            <DirectorySkeleton variant="cards" />
+            <TransportCardSkeleton count={6} />
           ) : query.isError ? (
             <DirectoryError
               title="فهرست شرکت‌های حمل‌ونقل در دسترس نیست"
@@ -571,9 +477,16 @@ export function TransportationCompaniesPage() {
                   : 'به‌محض تأیید و انتشار پروفایل شرکت‌های حمل‌ونقل، این صفحه آن‌ها را نشان می‌دهد.'
               }
               action={
-                <Link className="dir-button" to={URLS.registerTransport}>
-                  ثبت شرکت حمل‌ونقل
-                </Link>
+                <span className="tx-empty-actions">
+                  {narrowed && (
+                    <button className="dir-button is-ghost" type="button" onClick={clearAll}>
+                      پاک کردن فیلترها
+                    </button>
+                  )}
+                  <Link className="dir-button" to={URLS.registerTransport}>
+                    ثبت شرکت حمل‌ونقل
+                  </Link>
+                </span>
               }
             />
           ) : (

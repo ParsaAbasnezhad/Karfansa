@@ -40,6 +40,15 @@ class TransportCompany(UUIDTimeStampedModel):
     national_id = models.CharField(max_length=20, blank=True, validators=[validate_digits])
     registration_number = models.CharField(max_length=30, blank=True)
     description = models.TextField(blank=True)
+    # An explicit, staff-managed bridge to the existing business identity system.
+    # Legacy directory entries remain unlinked and retain their public URLs.
+    organization = models.OneToOneField(
+        "organizations.Organization",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="transport_company",
+    )
 
     transport_types = models.ManyToManyField(TransportMode, blank=True, related_name="companies")
     vehicle_types = models.ManyToManyField(VehicleType, blank=True, related_name="companies")
@@ -96,6 +105,7 @@ class TransportCompany(UUIDTimeStampedModel):
         indexes = [
             models.Index(fields=["is_active", "is_verified"], name="tc_active_verified_idx"),
             models.Index(fields=["name"], name="tc_name_idx"),
+            models.Index(fields=["is_active", "name", "id"], name="tc_directory_order_idx"),
         ]
 
     def __str__(self) -> str:

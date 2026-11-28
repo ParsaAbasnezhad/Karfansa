@@ -1,12 +1,15 @@
 """Finite, permission-checked management resource API."""
 
 import csv
+import hashlib
 import json
 from datetime import datetime
 from io import StringIO
-from typing import Any
+from typing import Any, Literal
+from uuid import UUID
 
 from django.core.exceptions import ValidationError
+from django.core.cache import cache
 from django.db import models, transaction
 from django.db.models import FileField
 from django.db.models.deletion import ProtectedError
@@ -179,11 +182,11 @@ def _descriptor(actor: Any, spec: ResourceSpec) -> dict[str, Any]:
             fields.append({
                 "name": name,
                 "label": computed[0],
-                "type": "text",
+                "type": "select" if name == "has_gallery" else "text",
                 "required": False,
                 "read_only": True,
                 "multiple": False,
-                "choices": [],
+                "choices": [{"value": "true", "label": "دارای تصویر"}, {"value": "false", "label": "بدون تصویر"}] if name == "has_gallery" else [],
                 "related_resource": None,
             })
             continue
@@ -221,6 +224,9 @@ def _descriptor(actor: Any, spec: ResourceSpec) -> dict[str, Any]:
         "actions": actions,
         "permissions": permissions,
         "uploadable_fields": sorted(_allowed_file_fields(spec)),
+        "transport_gallery_view": spec.slug == "transportation.transportcompany" and can_manage(
+            actor, "transportation", "transportcompanyimage", "view"
+        ),
         "inlines": [
             {
                 "key": inline.key,
@@ -329,6 +335,178 @@ def download_ticket_attachment(request: HttpRequest, item_id: str, message_id: s
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Type"] = "application/octet-stream"
     return response
+
+
+class TransportGalleryDescriptionIn(Schema):
+    alt_text: str
+
+
+class TransportGalleryOrderIn(Schema):
+    image_ids: list[str]
+
+
+class TransportGalleryReviewIn(Schema):
+    status: Literal["approved", "rejected"]
+
+
+def _transport_gallery_parent(request: HttpRequest, item_id: str, *, write: bool = False) -> Any:
+    spec = _spec("transportation.transportcompany")
+    company = _item(request, spec, item_id)
+    if write:
+        _check(request, spec, "update", obj=company)
+    return company
+
+
+def _transport_gallery_permission(request: HttpRequest, action: str, image: Any = None) -> Any:
+    return require_management(request, "transportation", "transportcompanyimage", action, obj=image)
+
+
+def _transport_gallery_image(request: HttpRequest, company: Any, image_id: str) -> Any:
+    from apps.transportation.models import TransportCompanyImage
+
+    try:
+        return scope_queryset(
+            request, TransportCompanyImage.objects.filter(company=company)
+        ).get(pk=image_id)
+    except (TransportCompanyImage.DoesNotExist, ValueError, TypeError, ValidationError) as exc:
+        raise HttpError(404, "Image not found") from exc
+
+
+def _transport_gallery_row(company_id: str, image: Any) -> dict[str, Any]:
+    return {
+        "id": str(image.pk),
+        "image_url": f"/api/v1/management/resources/transportation.transportcompany/{company_id}/gallery/{image.pk}/file",
+        "alt_text": image.alt_text,
+        "sort_order": image.sort_order,
+        "review_status": image.review_status,
+    }
+
+
+def _transport_gallery_throttle(request: HttpRequest, company_id: str) -> None:
+    actor = management_actor(request)
+    raw = f"{actor.pk}:{company_id}".encode()
+    key = f"management-transport-gallery-upload:{hashlib.sha256(raw).hexdigest()}"
+    cache.add(key, 0, timeout=3600)
+    if cache.incr(key) > 20:
+        raise HttpError(429, "Too many gallery uploads. Try again later")
+
+
+@router.get("/transportation.transportcompany/{item_id}/gallery")
+def list_transport_gallery(request: HttpRequest, item_id: str) -> dict[str, Any]:
+    company = _transport_gallery_parent(request, item_id)
+    actor = _transport_gallery_permission(request, "view")
+    from apps.transportation.models import TransportCompanyImage
+
+    images = scope_queryset(
+        request, TransportCompanyImage.objects.filter(company=company)
+    ).order_by("sort_order", "created_at", "pk")
+    can_edit_company = can_manage(
+        actor, "transportation", "transportcompany", "update", obj=company
+    )
+    return {
+        "items": [_transport_gallery_row(str(company.pk), image) for image in images],
+        "permissions": {
+            "upload": can_edit_company and can_manage(actor, "transportation", "transportcompanyimage", "create"),
+            "replace": can_edit_company and can_manage(actor, "transportation", "transportcompanyimage", "update"),
+            "delete": can_edit_company and can_manage(actor, "transportation", "transportcompanyimage", "delete"),
+            "approve": can_edit_company and can_manage(actor, "transportation", "transportcompanyimage", "approve"),
+            "reject": can_edit_company and can_manage(actor, "transportation", "transportcompanyimage", "reject"),
+        },
+    }
+
+
+@router.post("/transportation.transportcompany/{item_id}/gallery", response={201: dict})
+def upload_transport_gallery_image(
+    request: HttpRequest,
+    item_id: str,
+    upload: UploadedFile = File(...),
+    alt_text: str = Form(""),
+) -> Status[dict[str, Any]]:
+    from apps.transportation.services.gallery import add_image
+
+    company = _transport_gallery_parent(request, item_id, write=True)
+    actor = _transport_gallery_permission(request, "create")
+    _transport_gallery_throttle(request, item_id)
+    image = add_image(company, upload, actor, alt_text=alt_text)
+    audit_management(request, "transportation.gallery.upload", image, ("image", "alt_text"))
+    return Status(201, _transport_gallery_row(item_id, image))
+
+
+@router.post("/transportation.transportcompany/{item_id}/gallery/reorder")
+def reorder_transport_gallery(request: HttpRequest, item_id: str, payload: TransportGalleryOrderIn) -> dict[str, Any]:
+    from apps.transportation.services.gallery import reorder_images
+
+    try:
+        image_ids = [UUID(value) for value in payload.image_ids]
+    except (TypeError, ValueError) as exc:
+        raise HttpError(422, "Invalid image order") from exc
+    company = _transport_gallery_parent(request, item_id, write=True)
+    _transport_gallery_permission(request, "update")
+    reorder_images(company, image_ids, request.management_actor)
+    audit_management(request, "transportation.gallery.reorder", company, ("gallery_images",))
+    return list_transport_gallery(request, item_id)
+
+
+@router.get("/transportation.transportcompany/{item_id}/gallery/{image_id}/file")
+def preview_transport_gallery_image(request: HttpRequest, item_id: str, image_id: str) -> FileResponse:
+    company = _transport_gallery_parent(request, item_id)
+    image = _transport_gallery_image(request, company, image_id)
+    _transport_gallery_permission(request, "view", image)
+    response = FileResponse(image.image.open("rb"), content_type="image/webp")
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@router.post("/transportation.transportcompany/{item_id}/gallery/{image_id}/replace")
+def replace_transport_gallery_image(request: HttpRequest, item_id: str, image_id: str, upload: UploadedFile = File(...)) -> dict[str, Any]:
+    from apps.transportation.services.gallery import replace_image
+
+    company = _transport_gallery_parent(request, item_id, write=True)
+    image = _transport_gallery_image(request, company, image_id)
+    actor = _transport_gallery_permission(request, "update", image)
+    _transport_gallery_throttle(request, item_id)
+    image = replace_image(image, upload, actor)
+    audit_management(request, "transportation.gallery.replace", image, ("image", "review_status"))
+    return _transport_gallery_row(item_id, image)
+
+
+@router.patch("/transportation.transportcompany/{item_id}/gallery/{image_id}")
+def describe_transport_gallery_image(request: HttpRequest, item_id: str, image_id: str, payload: TransportGalleryDescriptionIn) -> dict[str, Any]:
+    from apps.transportation.services.gallery import update_alt_text
+
+    company = _transport_gallery_parent(request, item_id, write=True)
+    image = _transport_gallery_image(request, company, image_id)
+    actor = _transport_gallery_permission(request, "update", image)
+    image = update_alt_text(image, payload.alt_text, actor)
+    audit_management(request, "transportation.gallery.describe", image, ("alt_text", "review_status"))
+    return _transport_gallery_row(item_id, image)
+
+
+@router.post("/transportation.transportcompany/{item_id}/gallery/{image_id}/moderate")
+def moderate_transport_gallery_image(request: HttpRequest, item_id: str, image_id: str, payload: TransportGalleryReviewIn) -> dict[str, Any]:
+    from apps.transportation.services.gallery import moderate_image
+
+    company = _transport_gallery_parent(request, item_id, write=True)
+    image = _transport_gallery_image(request, company, image_id)
+    actor = _transport_gallery_permission(
+        request, "approve" if payload.status == "approved" else "reject", image
+    )
+    image = moderate_image(image, payload.status, actor)
+    audit_management(request, f"transportation.gallery.{payload.status}", image, ("review_status", "reviewed_by", "reviewed_at"))
+    return _transport_gallery_row(item_id, image)
+
+
+@router.delete("/transportation.transportcompany/{item_id}/gallery/{image_id}")
+def delete_transport_gallery_image(request: HttpRequest, item_id: str, image_id: str) -> dict[str, bool]:
+    from apps.transportation.services.gallery import delete_image
+
+    company = _transport_gallery_parent(request, item_id, write=True)
+    image = _transport_gallery_image(request, company, image_id)
+    actor = _transport_gallery_permission(request, "delete", image)
+    audit_management(request, "transportation.gallery.delete", image, ("image",))
+    delete_image(image, actor)
+    return {"deleted": True}
 
 
 @router.get("/")

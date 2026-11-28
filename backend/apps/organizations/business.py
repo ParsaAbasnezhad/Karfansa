@@ -674,6 +674,11 @@ def dashboard(user: User, identity: ActiveIdentity | None) -> dict[str, Any]:
         }
     if identity.organization is not None:
         org = identity.organization
+        from apps.transportation.models import TransportCompany
+
+        transportation_company_id = TransportCompany.objects.filter(
+            organization=org, is_active=True
+        ).values_list("pk", flat=True).first()
         listings = ProductListing.objects.filter(organization=org)
         inquiries = ProductInquiry.objects.filter(
             listing__organization=org,
@@ -696,6 +701,13 @@ def dashboard(user: User, identity: ActiveIdentity | None) -> dict[str, Any]:
             "can_manage_members": role in MEMBER_ADMIN_ROLES
             and org.verification_status != VerificationStatus.SUSPENDED,
             "can_manage_trade": role in PUBLISH_ROLES and org.is_active,
+            "transportation_company_id": transportation_company_id,
+            "can_manage_transportation_gallery": bool(
+                transportation_company_id
+                and role in PROFILE_ROLES
+                and org.is_active
+                and org.verification_status != VerificationStatus.SUSPENDED
+            ),
             "listings_total": listings.count(),
             "inquiries_new": inquiries.count(),
             "opportunities_total": opportunities.count(),

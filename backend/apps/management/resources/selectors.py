@@ -6,7 +6,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import models
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.http import HttpRequest
 from django.utils.dateparse import parse_date
 from ninja.errors import HttpError
@@ -35,6 +35,12 @@ def _related_fields(spec: ResourceSpec) -> tuple[str, ...]:
 
 def base_queryset(request: HttpRequest, spec: ResourceSpec) -> QuerySet:
     queryset = spec.model._default_manager.all()
+    if spec.slug == "transportation.transportcompany":
+        from apps.transportation.models import TransportCompanyImage
+
+        queryset = queryset.annotate(
+            has_gallery=Exists(TransportCompanyImage.objects.filter(company_id=OuterRef("pk")))
+        )
     relations = _related_fields(spec)
     if relations:
         queryset = queryset.select_related(*relations)
@@ -60,6 +66,11 @@ def filtered_queryset(request: HttpRequest, spec: ResourceSpec) -> QuerySet:
     for name in spec.filter_fields:
         value = params.get(name)
         if value is None or value == "":
+            continue
+        if spec.slug == "transportation.transportcompany" and name == "has_gallery":
+            if value not in {"true", "false", "1", "0"}:
+                raise HttpError(400, "Invalid filter: has_gallery")
+            queryset = queryset.filter(has_gallery=value in {"true", "1"})
             continue
         field = _resolve_filter_field(spec.model, name)
         if isinstance(field, models.BooleanField):
@@ -97,6 +108,7 @@ def filtered_queryset(request: HttpRequest, spec: ResourceSpec) -> QuerySet:
 # Read-only computed display columns mirroring Django admin ``@admin.display``.
 COMPUTED_FIELDS: dict[tuple[str, str], tuple[str, Callable[[models.Model], object]]] = {
     ("geography.city", "country_name"): ("کشور", lambda obj: obj.province.country.name_fa),  # type: ignore[attr-defined]
+    ("transportation.transportcompany", "has_gallery"): ("تصاویر ناوگان", lambda obj: obj.has_gallery),
 }
 
 

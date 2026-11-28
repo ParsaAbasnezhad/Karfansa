@@ -1,15 +1,58 @@
-from django.db.models import Count, Q, QuerySet
+import re
+import unicodedata
+
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, QuerySet, TextField, Value
+from django.db.models.functions import Replace
 from django.shortcuts import get_object_or_404
 
-from apps.transportation.models import TransportCompany, TransportMode
+from apps.core.verification import VerificationStatus
+from apps.geography.models import Province
+from apps.transportation.models import (
+    ImageReviewStatus,
+    TransportCompany,
+    TransportCompanyImage,
+    TransportMode,
+    VehicleType,
+)
 
 
 def _public() -> QuerySet[TransportCompany]:
     return (
         TransportCompany.objects.filter(is_active=True)
-        .select_related("country", "province", "city")
-        .prefetch_related("transport_types", "vehicle_types")
+        .filter(
+            Q(organization__isnull=True)
+            | Q(
+                organization__is_active=True,
+                organization__verification_status=VerificationStatus.VERIFIED,
+            )
+        )
+        .select_related("province", "city")
+        .prefetch_related("transport_types")
     )
+
+
+def _normalise_search(value: str) -> str:
+    value = unicodedata.normalize("NFKC", value).translate(
+        str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "\u200c": " ", "\u00a0": " "})
+    )
+    value = "".join(char for char in value if unicodedata.category(char) != "Mn")
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _normalised_field(field: str):
+    expression = F(field)
+    substitutions = [
+        ("ي", "ی"),
+        ("ى", "ی"),
+        ("ك", "ک"),
+        ("\u200c", " "),
+        ("\u00a0", " "),
+        ("\t", " "),
+        ("\n", " "),
+    ] + [("  ", " ")] * 4
+    for old, new in substitutions:
+        expression = Replace(expression, Value(old), Value(new), output_field=TextField())
+    return expression
 
 
 def list_public_transport_companies(
@@ -28,7 +71,41 @@ def list_public_transport_companies(
 ) -> QuerySet[TransportCompany]:
     queryset = _public()
     if search:
-        queryset = queryset.filter(Q(name__icontains=search) | Q(english_name__icontains=search))
+        search = _normalise_search(search)
+        if search:
+            mode_match = (
+                TransportMode.objects.filter(companies__pk=OuterRef("pk"))
+                .annotate(search_text=_normalised_field("name_fa"))
+                .filter(search_text__icontains=search)
+            )
+            vehicle_match = (
+                VehicleType.objects.filter(companies__pk=OuterRef("pk"))
+                .annotate(search_text=_normalised_field("name_fa"))
+                .filter(search_text__icontains=search)
+            )
+            service_province_match = (
+                Province.objects.filter(transport_companies__pk=OuterRef("pk"))
+                .annotate(search_text=_normalised_field("name_fa"))
+                .filter(search_text__icontains=search)
+            )
+            queryset = queryset.annotate(
+                search_name=_normalised_field("name"),
+                search_description=_normalised_field("description"),
+                search_province=_normalised_field("province__name_fa"),
+                search_city=_normalised_field("city__name_fa"),
+                search_service_province=Exists(service_province_match),
+                search_mode=Exists(mode_match),
+                search_vehicle=Exists(vehicle_match),
+            ).filter(
+                Q(search_name__icontains=search)
+                | Q(english_name__icontains=search)
+                | Q(search_description__icontains=search)
+                | Q(search_province__icontains=search)
+                | Q(search_city__icontains=search)
+                | Q(search_service_province=True)
+                | Q(search_mode=True)
+                | Q(search_vehicle=True)
+            )
     if province:
         queryset = (
             queryset.filter(province_id=int(province))
@@ -37,7 +114,9 @@ def list_public_transport_companies(
         )
     if city:
         queryset = (
-            queryset.filter(city_id=int(city)) if city.isdigit() else queryset.filter(city__slug=city)
+            queryset.filter(city_id=int(city))
+            if city.isdigit()
+            else queryset.filter(city__slug=city)
         )
     if transport_type:
         queryset = queryset.filter(transport_types__code=transport_type)
@@ -59,14 +138,26 @@ def list_public_transport_companies(
             queryset = queryset.filter(**{field: value})
     queryset = queryset.distinct()
     if ordering == "newest":
-        return queryset.order_by("-created_at", "name")
-    return queryset.order_by("name")
+        return queryset.order_by("-created_at", "name", "id")
+    return queryset.order_by("name", "id")
 
 
 def get_public_transport_company(slug: str) -> TransportCompany:
     return get_object_or_404(
-        _public().prefetch_related(
-            "service_provinces", "origin_countries", "destination_countries"
+        _public()
+        .select_related("country")
+        .prefetch_related(
+            "service_provinces",
+            "origin_countries",
+            "destination_countries",
+            "vehicle_types",
+            Prefetch(
+                "gallery_images",
+                queryset=TransportCompanyImage.objects.filter(
+                    review_status=ImageReviewStatus.APPROVED
+                ).only("id", "company_id", "alt_text", "sort_order"),
+                to_attr="public_gallery_images",
+            ),
         ),
         slug=slug,
     )
@@ -74,5 +165,16 @@ def get_public_transport_company(slug: str) -> TransportCompany:
 
 def list_transport_modes() -> QuerySet[TransportMode]:
     return TransportMode.objects.annotate(
-        company_count=Count("companies", filter=Q(companies__is_active=True), distinct=True)
+        company_count=Count(
+            "companies",
+            filter=Q(companies__is_active=True)
+            & (
+                Q(companies__organization__isnull=True)
+                | Q(
+                    companies__organization__is_active=True,
+                    companies__organization__verification_status=VerificationStatus.VERIFIED,
+                )
+            ),
+            distinct=True,
+        )
     ).order_by("sort_order", "name_fa")

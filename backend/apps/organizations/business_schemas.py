@@ -140,6 +140,8 @@ class DashboardOut(Schema):
     listings_total: int
     inquiries_new: int
     opportunities_total: int
+    transportation_company_id: UUID | None = None
+    can_manage_transportation_gallery: bool = False
 
 
 class OpportunityIn(Schema):

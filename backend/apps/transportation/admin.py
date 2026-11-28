@@ -2,7 +2,26 @@ from django.contrib import admin
 
 from apps.core.admin import KarfansaModelAdmin
 
-from .models import TransportCompany, TransportMode, VehicleType
+from .models import TransportCompany, TransportCompanyImage, TransportMode, VehicleType
+
+
+class TransportCompanyImageInline(admin.TabularInline):
+    model = TransportCompanyImage
+    extra = 0
+    can_delete = False
+    fields = (
+        "image",
+        "alt_text",
+        "sort_order",
+        "review_status",
+        "uploaded_by",
+        "reviewed_by",
+        "created_at",
+    )
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(TransportMode)
@@ -24,9 +43,11 @@ class VehicleTypeAdmin(KarfansaModelAdmin):
 
 @admin.register(TransportCompany)
 class TransportCompanyAdmin(KarfansaModelAdmin):
+    inlines = (TransportCompanyImageInline,)
     list_display = (
         "name",
         "english_name",
+        "organization",
         "is_verified",
         "is_active",
         "tracking_available",
@@ -54,6 +75,7 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
         "phone",
     )
     autocomplete_fields = (
+        "organization",
         "transport_types",
         "vehicle_types",
         "service_provinces",
@@ -72,6 +94,7 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
             "اطلاعات شرکت",
             {"fields": ("name", "english_name", "slug", "national_id", "registration_number")},
         ),
+        ("هویت کسب‌وکار", {"fields": ("organization",)}),
         ("رسانه و معرفی", {"fields": ("logo", "cover_image", "description")}),
         ("خدمات حمل‌ونقل", {"fields": ("transport_types", "vehicle_types", "fleet_capacity")}),
         (
@@ -97,3 +120,33 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
         ("وضعیت", {"fields": ("is_verified", "is_active")}),
         ("زمان‌ها", {"fields": ("id", "created_at", "updated_at")}),
     )
+
+
+@admin.register(TransportCompanyImage)
+class TransportCompanyImageAdmin(KarfansaModelAdmin):
+    list_display = ("company", "sort_order", "review_status", "uploaded_by", "created_at")
+    list_filter = ("review_status",)
+    list_select_related = ("company", "uploaded_by")
+    search_fields = ("company__name", "alt_text")
+    readonly_fields = (
+        "company",
+        "image",
+        "alt_text",
+        "sort_order",
+        "review_status",
+        "uploaded_by",
+        "reviewed_by",
+        "reviewed_at",
+        "created_at",
+        "updated_at",
+    )
+
+    def has_add_permission(self, request):
+        # The Control Center API routes every upload through the locked gallery service.
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

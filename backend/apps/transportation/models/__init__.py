@@ -1,4 +1,11 @@
+from .company_image import ImageReviewStatus, TransportCompanyImage
 from .lookups import TransportMode, VehicleType
 from .transport_company import TransportCompany
 
-__all__ = ["TransportCompany", "TransportMode", "VehicleType"]
+__all__ = [
+    "ImageReviewStatus",
+    "TransportCompany",
+    "TransportCompanyImage",
+    "TransportMode",
+    "VehicleType",
+]

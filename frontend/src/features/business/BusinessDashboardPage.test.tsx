@@ -280,4 +280,69 @@ describe('BusinessDashboardPage identity isolation', () => {
     expect(await screen.findByRole('heading', { name: 'داشبورد در دسترس نیست' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'تلاش دوباره' })).toBeVisible()
   })
+
+  it.each([true, false])(
+    'shows fleet management only for an eligible authorized company (%s)',
+    async (canManage) => {
+      vi.stubEnv('VITE_USE_MOCK', 'false')
+      const fetchMock = vi.fn(async (input: string | URL | Request) => {
+        const url = String(input)
+        let data: unknown
+        if (url.endsWith('/v1/auth/me')) {
+          data = { email: 'sara@example.com', phone: '', first_name: 'سارا', last_name: 'احمدی' }
+        } else if (url.endsWith('/v1/business/identities')) {
+          data = {
+            identities: [{ ...company, is_active_context: true }],
+            active: { ...company, is_active_context: true },
+          }
+        } else if (url.endsWith('/v1/business/dashboard')) {
+          data = {
+            ...company,
+            rejection_reason: '',
+            can_publish: true,
+            can_edit_profile: true,
+            can_submit_verification: false,
+            can_manage_members: false,
+            can_manage_trade: false,
+            transportation_company_id: 'transport-1',
+            can_manage_transportation_gallery: canManage,
+            listings_total: 0,
+            inquiries_new: 0,
+            opportunities_total: 0,
+          }
+        } else if (url.includes('/v1/business/listings?')) {
+          data = { results: [], count: 0 }
+        } else if (url.endsWith('/v1/services/inquiries/received')) {
+          data = []
+        } else if (url.endsWith('/v1/business/organizations/org-1')) {
+          data = { name: company.label, province_id: 1, phone: '02112345678', is_active: true }
+        } else if (url.endsWith('/v1/transport-companies/my-gallery/')) {
+          data = { company_id: 'transport-1', can_manage: true, images: [] }
+        } else {
+          throw new Error(`Unexpected request: ${url}`)
+        }
+        return { ok: true, status: 200, json: async () => data }
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      renderWithProviders(<BusinessDashboardPage />, {
+        route: canManage ? '/business' : '/business?section=fleet',
+      })
+
+      await screen.findByRole('heading', { name: 'مرکز مدیریت کسب‌وکار' })
+      const nav = screen.queryByRole('button', { name: 'تصاویر ناوگان و تجهیزات' })
+      if (canManage) {
+        expect(nav).toBeVisible()
+        await userEvent.click(nav!)
+        expect(await screen.findByText('۰ از ۳ تصویر')).toBeVisible()
+        expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/my-gallery/'))).toBe(
+          true,
+        )
+      } else {
+        expect(nav).not.toBeInTheDocument()
+        expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/my-gallery/'))).toBe(
+          false,
+        )
+      }
+    },
+  )
 })

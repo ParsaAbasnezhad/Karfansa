@@ -198,6 +198,55 @@ export async function apiPostForm<T>(path: string, form: FormData): Promise<T> {
   return data as T
 }
 
+/** Multipart requests use XHR only when upload progress is needed. */
+export async function apiSendFormWithProgress<T>(
+  path: string,
+  method: 'POST' | 'PUT',
+  form: FormData,
+  onProgress: (percent: number) => void,
+): Promise<T> {
+  if (isMockMode()) {
+    const { mockPost } = await import('./mock-api')
+    onProgress(100)
+    return mockPost<T>(path, Object.fromEntries(form.entries()))
+  }
+  const token = await getCsrfToken()
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open(method, `${apiBase()}${path}`)
+    xhr.withCredentials = true
+    xhr.setRequestHeader('Accept', 'application/json')
+    xhr.setRequestHeader('X-CSRFToken', token)
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0)
+        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)))
+    }
+    xhr.onload = () => {
+      let data: unknown = null
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null
+      } catch {
+        // Empty or non-JSON response.
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100)
+        resolve(data as T)
+      } else {
+        reject(
+          new ApiError(
+            xhr.status,
+            data ?? { error: { message: fallbackMessage(xhr.status, data) } },
+          ),
+        )
+      }
+    }
+    xhr.onerror = () =>
+      reject(new ApiError(0, { error: { message: 'ارتباط با سرویس برقرار نشد.' } }))
+    xhr.onabort = () => reject(new ApiError(0, { error: { message: 'بارگذاری لغو شد.' } }))
+    xhr.send(form)
+  })
+}
+
 export async function apiUpload<T>(
   path: string,
   file: File,

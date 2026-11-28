@@ -27,6 +27,10 @@ class RoleTemplate:
 def _resource_codes(groups: set[str], actions: set[str]) -> list[str]:
     codes: list[str] = []
     for spec in RESOURCES:
+        # Gallery access is granted explicitly, never inherited from broad
+        # transportation role templates after this resource is introduced.
+        if spec.slug == "transportation.transportcompanyimage":
+            continue
         if spec.group not in groups:
             continue
         available = {"view", "export"}

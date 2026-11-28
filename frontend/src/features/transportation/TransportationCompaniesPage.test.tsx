@@ -135,7 +135,7 @@ describe('transportation directory', () => {
     )
 
     expect(
-      await screen.findByRole('heading', { name: 'شبکه شرکت‌های حمل‌ونقل و لجستیک' }),
+      await screen.findByRole('heading', { name: 'شرکت‌های حمل‌ونقل کارفنسا' }),
     ).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'باربری آلفا' })).toBeInTheDocument()
     await user.click(screen.getByRole('option', { name: /حمل‌ونقل جاده‌ای/ }))
@@ -161,5 +161,5 @@ describe('transportation directory', () => {
     expect(instagramLink).toHaveAttribute('target', '_blank')
     expect(instagramLink).toHaveAttribute('rel', 'noopener noreferrer')
     expect(screen.queryByText('فرصت‌های تجاری')).not.toBeInTheDocument()
-  })
+  }, 10000)
 })

@@ -202,11 +202,15 @@ export function DirectoryHero({
   title,
   subtitle,
   search,
+  showImage = true,
+  heroImage,
 }: {
   kicker: string
   title: string
   subtitle: string
   search: ReactNode
+  showImage?: boolean
+  heroImage?: string
 }) {
   return (
     <>
@@ -214,7 +218,7 @@ export function DirectoryHero({
         eyebrow={kicker}
         title={title}
         description={subtitle}
-        image={directoryHero}
+        image={showImage ? heroImage ?? directoryHero : undefined}
         visualVariant="directory"
         className="dir-hero"
       />

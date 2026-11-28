@@ -1,0 +1,275 @@
+.bos-fleet-manager {
+  min-width: 0;
+}
+
+.bos-fleet-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.bos-fleet-header h2,
+.bos-fleet-manager > h2 {
+  margin: 4px 0 6px;
+  font-size: clamp(1.1rem, 2vw, 1.35rem);
+}
+
+.bos-fleet-header p,
+.bos-fleet-help {
+  margin: 0;
+  color: var(--bos-muted);
+  font-size: 0.86rem;
+}
+
+.bos-fleet-header > strong {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid var(--bos-line);
+  border-radius: 8px;
+  color: var(--bos-muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.bos-fleet-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.bos-fleet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.bos-fleet-card,
+.bos-fleet-slot {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--bos-line);
+  border-radius: 12px;
+  background: var(--bos-surface);
+}
+
+.bos-fleet-image-wrap {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #edf2f7;
+}
+
+.bos-fleet-image-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bos-fleet-review {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-start: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: #92400e;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.bos-fleet-card-body {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+}
+
+.bos-fleet-card-body label,
+.bos-fleet-upload label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--bos-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.bos-fleet-card-body input,
+.bos-fleet-upload input {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid var(--bos-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--bos-ink);
+}
+
+.bos-fleet-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bos-fleet-card-actions button,
+.bos-fleet-order button,
+.bos-fleet-upload-actions > button:not(.bos-small-primary) {
+  min-height: 44px;
+  padding: 5px 9px;
+  border: 1px solid var(--bos-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--bos-ink);
+  font-size: 0.76rem;
+}
+
+.bos-fleet-card-actions button.is-danger {
+  color: var(--bos-red);
+}
+
+.bos-fleet-card-actions button:disabled,
+.bos-fleet-order button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.bos-fleet-order {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 1px solid var(--bos-line);
+  padding-top: 8px;
+  color: var(--bos-muted);
+  font-size: 0.75rem;
+}
+
+.bos-fleet-order button {
+  min-width: 44px;
+  font-size: 1rem;
+}
+
+.bos-fleet-manager .bos-small-primary {
+  min-height: 44px;
+}
+
+.bos-fleet-slot {
+  display: flex;
+  min-height: 230px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 7px;
+  padding: 18px;
+  border-style: dashed;
+  background: #f8fafc;
+  color: var(--bos-muted);
+  text-align: center;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.bos-fleet-slot:hover,
+.bos-fleet-slot.is-dragging {
+  border-color: var(--bos-blue);
+  background: #eff6ff;
+}
+
+.bos-fleet-slot svg {
+  color: var(--bos-blue);
+}
+
+.bos-fleet-slot strong {
+  color: var(--bos-ink);
+  font-size: 0.9rem;
+}
+
+.bos-fleet-slot small {
+  font-size: 0.74rem;
+}
+
+.bos-fleet-upload {
+  display: grid;
+  grid-template-columns: minmax(110px, 180px) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--bos-line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.bos-fleet-upload > img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 7px;
+}
+
+.bos-fleet-upload > div {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bos-fleet-upload > div > span {
+  overflow-wrap: anywhere;
+  color: var(--bos-muted);
+  font-size: 0.8rem;
+}
+
+.bos-fleet-progress {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #dbeafe;
+}
+
+.bos-fleet-progress span {
+  display: block;
+  height: 100%;
+  background: var(--bos-blue);
+}
+
+.bos-fleet-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bos-fleet-help {
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .bos-fleet-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .bos-fleet-header {
+    flex-wrap: wrap;
+  }
+
+  .bos-fleet-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bos-fleet-slot {
+    min-height: 150px;
+  }
+
+  .bos-fleet-upload {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bos-fleet-upload > img {
+    max-width: 240px;
+  }
+}

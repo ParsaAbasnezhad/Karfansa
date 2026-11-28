@@ -30,7 +30,15 @@ export type TransportCompanyCard = {
   fleet_capacity: string
 }
 
+export type TransportCompanyImage = {
+  id: string
+  image: string
+  alt_text: string
+  sort_order: number
+}
+
 export type TransportCompanyDetail = TransportCompanyCard & {
+  gallery_images?: TransportCompanyImage[]
   vehicle_types: Array<{ slug: string; name_fa: string; name_en: string }>
   service_provinces: Array<{ slug: string; name_fa: string }>
   origin_countries: Array<{ name_fa: string; iso2: string }>
