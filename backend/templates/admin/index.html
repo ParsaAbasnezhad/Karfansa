@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}داشبورد | مدیریت کارفنسا{% endblock %}
+{% block title %}داشبورد | مرکز کنترل کارفنسا{% endblock %}
 
 {% block branding %}
   {% include "unfold/helpers/site_branding.html" %}
@@ -21,12 +21,22 @@
     <main class="ka-dashboard" dir="rtl">
       <header class="ka-dashboard__header">
         <div>
-          <p class="ka-dashboard__eyebrow">KARFANSA · ADMIN CONSOLE</p>
+          <p class="ka-dashboard__eyebrow">KARFANSA · CONTROL CENTER</p>
           <h1>نمای کلی کارفنسا</h1>
-          <p>شاخص‌های واقعی سامانه و روند فعالیت‌ها</p>
+          <p>شاخص‌های واقعی سامانه، سلامت زیرساخت و فعالیت‌های اخیر</p>
         </div>
         <span class="ka-dashboard__live"><i></i> گزارش به‌روز</span>
       </header>
+
+      <section class="ka-health-grid" aria-label="سلامت زیرساخت">
+        {% for item in admin_analytics.health %}
+          <div class="ka-health-card {% if item.ok %}ka-health-card--ok{% else %}ka-health-card--bad{% endif %}">
+            <span>{{ item.label }}</span>
+            <strong>{% if item.ok %}سالم{% else %}هشدار{% endif %}</strong>
+            <small>{{ item.detail }}</small>
+          </div>
+        {% endfor %}
+      </section>
 
       <section class="ka-metric-grid" aria-label="شاخص‌های اصلی">
         {% for card in admin_analytics.cards %}
@@ -36,6 +46,15 @@
             <small>مشاهده فهرست <b aria-hidden="true">←</b></small>
           </a>
         {% endfor %}
+      </section>
+
+      <section class="ka-actions-row" aria-label="اقدامات سریع">
+        <h2>اقدامات سریع و بررسی‌های در انتظار</h2>
+        <div class="ka-actions-list">
+          {% for action in admin_analytics.quick_actions %}
+            <a class="ka-action-chip" href="{{ action.url }}">{{ action.label }}</a>
+          {% endfor %}
+        </div>
       </section>
 
       <section class="ka-chart-grid" aria-label="نمودارهای تحلیلی">
@@ -50,9 +69,19 @@
           <canvas data-chart="companies" role="img" aria-label="نمودار ثبت شرکت‌ها"></canvas>
         </article>
         <article class="ka-chart-card">
+          <h2>انتشار محتوا</h2>
+          <p>گزارش‌ها و تحلیل‌های منتشرشده</p>
+          <canvas data-chart="publications" role="img" aria-label="آمار انتشار محتوا"></canvas>
+        </article>
+        <article class="ka-chart-card">
           <h2>وضعیت ارسال محصولات</h2>
           <p>تفکیک محصولات بر اساس وضعیت بررسی</p>
           <canvas data-chart="product_status" role="img" aria-label="وضعیت محصولات"></canvas>
+        </article>
+        <article class="ka-chart-card">
+          <h2>توزیع احراز هویت شرکت‌ها</h2>
+          <p>وضعیت تأیید شرکت‌های ثبت‌شده</p>
+          <canvas data-chart="verification" role="img" aria-label="توزیع احراز هویت"></canvas>
         </article>
         <article class="ka-chart-card">
           <h2>فرصت‌های تجاری بر اساس دسته</h2>
@@ -69,6 +98,25 @@
           <p>شرکت‌ها و پروفایل‌های فردی</p>
           <canvas data-chart="provinces" role="img" aria-label="کسب‌وکارها بر اساس استان"></canvas>
         </article>
+      </section>
+
+      <section class="ka-activity" aria-label="فعالیت‌های اخیر">
+        <h2>فعالیت‌های اخیر مدیریتی</h2>
+        {% if admin_analytics.recent_activity %}
+          <ul class="ka-activity-list">
+            {% for event in admin_analytics.recent_activity %}
+              <li>
+                <time>{{ event.created_at }}</time>
+                <span class="ka-activity-actor">{{ event.actor__email|default:"سامانه" }}</span>
+                <span class="ka-activity-action">{{ event.action }}</span>
+                <span class="ka-activity-target">{{ event.target_app }}.{{ event.target_model }} #{{ event.target_id }}</span>
+                <span class="ka-status ka-status--{% if event.result == 'success' or event.result == 'ok' %}approved{% elif event.result == 'denied' or event.result == 'error' %}rejected{% else %}neutral{% endif %}">{{ event.result }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="ka-activity-empty">هنوز رویدادی ثبت نشده است.</p>
+        {% endif %}
       </section>
     </main>
   {% else %}

@@ -8,8 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE?: string
   /** Dev proxy target for /api and /media (read by vite.config.ts). */
   readonly VITE_DEV_PROXY?: string
-  /** Independent Control Center origin (no credentials in URL). */
-  readonly VITE_ADMIN_FRONTEND_URL?: string
+  /** Native Django Admin Control Center URL (no credentials in URL). */
+  readonly VITE_DJANGO_ADMIN_URL?: string
 }
 
 interface ImportMeta {

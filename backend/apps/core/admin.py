@@ -3,12 +3,29 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.forms import ActionForm
 
+from apps.management.audit import audit_management
+
 
 class KarfansaModelAdmin(ModelAdmin):
     list_per_page = 30
     list_max_show_all = 100
     show_full_result_count = False
     save_on_top = True
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        request.management_actor = request.user  # type: ignore[attr-defined]
+        audit_management(
+            request,
+            "admin.save" if change else "admin.create",
+            obj=obj,
+            changed_fields=list(getattr(form, "changed_data", []) or []),
+        )
+
+    def delete_model(self, request, obj):
+        request.management_actor = request.user  # type: ignore[attr-defined]
+        audit_management(request, "admin.delete", obj=obj)
+        super().delete_model(request, obj)
 
 
 KarfansaTabularInline = TabularInline

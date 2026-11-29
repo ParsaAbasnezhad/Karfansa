@@ -2,7 +2,7 @@ from django import forms
 from django.contrib import admin
 from django.db import models
 
-from apps.core.admin import KarfansaModelAdmin, KarfansaTabularInline
+from apps.core.admin import KarfansaModelAdmin, KarfansaTabularInline, image_preview
 
 from .models import AnalysisAttachment, AnalysisAuthor, AnalysisCategory, AnalysisReport
 
@@ -51,12 +51,28 @@ class AnalysisReportAdmin(KarfansaModelAdmin):
     list_select_related = ("category", "author")
     date_hierarchy = "published_at"
     ordering = ("-published_at", "title")
-    readonly_fields = ("id", "created_at", "updated_at", "view_count", "download_count")
+    readonly_fields = (
+        "id",
+        "created_at",
+        "updated_at",
+        "view_count",
+        "download_count",
+        "cover_preview",
+    )
     inlines = (AnalysisAttachmentInline,)
     fieldsets = (
         (
             "محتوای گزارش",
-            {"fields": ("title", "slug", "short_description", "content", "cover_image")},
+            {
+                "fields": (
+                    "title",
+                    "slug",
+                    "short_description",
+                    "content",
+                    "cover_preview",
+                    "cover_image",
+                )
+            },
         ),
         ("دسته‌بندی و نویسنده", {"fields": ("category", "report_type", "author")}),
         ("انتشار", {"fields": ("status", "published_at", "is_featured")}),
@@ -66,6 +82,10 @@ class AnalysisReportAdmin(KarfansaModelAdmin):
             {"fields": ("view_count", "download_count", "id", "created_at", "updated_at")},
         ),
     )
+
+    @admin.display(description="پیش‌نمایش کاور")
+    def cover_preview(self, obj: AnalysisReport) -> str:
+        return image_preview(obj.cover_image, alt=obj.title)
 
 
 @admin.register(AnalysisAttachment)

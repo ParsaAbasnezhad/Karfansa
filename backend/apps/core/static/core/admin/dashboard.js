@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!dataNode || typeof Chart === "undefined") return;
 
   const data = JSON.parse(dataNode.textContent || "{}");
-  const palette = ["#209a68", "#e0a533", "#d65349", "#64748b", "#7c5ac2", "#2d91a0"];
+  const palette = ["#2563EB", "#1D4ED8", "#0F172A", "#64748B", "#60A5FA", "#93C5FD"];
   const shared = {
     responsive: true,
     maintainAspectRatio: false,
@@ -16,15 +16,23 @@ document.addEventListener("DOMContentLoaded", () => {
   const chartOptions = {
     users: {
       type: "line",
-      datasets: [{ label: "ثبت‌نام", borderColor: palette[0], backgroundColor: "#209a6820", fill: true, tension: 0.25 }],
+      datasets: [{ label: "ثبت‌نام", borderColor: palette[0], backgroundColor: "#2563EB20", fill: true, tension: 0.25 }],
     },
     companies: {
       type: "line",
-      datasets: [{ label: "شرکت", borderColor: palette[5], backgroundColor: "#2d91a020", fill: true, tension: 0.25 }],
+      datasets: [{ label: "شرکت", borderColor: palette[1], backgroundColor: "#1D4ED820", fill: true, tension: 0.25 }],
+    },
+    publications: {
+      type: "line",
+      datasets: [{ label: "انتشار", borderColor: palette[4], backgroundColor: "#60A5FA20", fill: true, tension: 0.25 }],
     },
     product_status: {
       type: "doughnut",
       datasets: [{ label: "محصول", backgroundColor: palette }],
+    },
+    verification: {
+      type: "doughnut",
+      datasets: [{ label: "احراز هویت", backgroundColor: palette }],
     },
     opportunity_categories: {
       type: "bar",
@@ -34,8 +42,8 @@ document.addEventListener("DOMContentLoaded", () => {
     reviews: {
       type: "line",
       datasets: [
-        { label: "تأیید", borderColor: palette[0], backgroundColor: "#209a6820", fill: true, tension: 0.25 },
-        { label: "رد", borderColor: palette[2], backgroundColor: "#d6534920", fill: true, tension: 0.25 },
+        { label: "تأیید", borderColor: palette[0], backgroundColor: "#2563EB20", fill: true, tension: 0.25 },
+        { label: "رد", borderColor: "#b9382d", backgroundColor: "#b9382d20", fill: true, tension: 0.25 },
       ],
     },
     provinces: {

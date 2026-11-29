@@ -4,4 +4,4 @@ from django.apps import AppConfig
 class OrganizationsConfig(AppConfig):
     name = "apps.organizations"
     label = "organizations"
-    verbose_name = "Organizations"
+    verbose_name = "شرکت‌ها و سازمان‌ها"

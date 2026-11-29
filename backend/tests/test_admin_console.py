@@ -93,7 +93,11 @@ def test_dashboard_analytics_include_real_counts_and_chart_series():
     cards = {card["label"]: card["value"] for card in dashboard["cards"]}
 
     assert cards["کل کاربران"] == User.objects.count()
-    assert cards["در انتظار بررسی محصول"] == 1
+    assert cards["در انتظار بررسی محتوا"] == 1
+    assert "health" in dashboard and len(dashboard["health"]) >= 3
+    assert dashboard["quick_actions"]
+    assert "publications" in dashboard["charts"]
+    assert "verification" in dashboard["charts"]
     assert len(dashboard["charts"]["users"]["labels"]) == 12
     assert len(dashboard["charts"]["users"]["values"]) == 12
     assert len(dashboard["charts"]["product_status"]["values"]) == len(

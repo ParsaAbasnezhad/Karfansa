@@ -221,7 +221,7 @@ describe('AccountPage', () => {
     expect(screen.getByText('دسترسی به مرکز مدیریت و کنترل سامانه کارفانسا')).toBeInTheDocument()
     await userEvent.click(entry)
     expect(openSpy).toHaveBeenCalledWith(
-      expect.stringMatching(/127\.0\.0\.1:5174|console\.karfansa\.ir/),
+      expect.stringMatching(/127\.0\.0\.1:8000\/admin\/?|\/admin\/?/),
       '_blank',
       'noopener,noreferrer',
     )

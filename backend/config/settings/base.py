@@ -52,37 +52,38 @@ INSTALLED_APPS = [
 
 # Unfold supports Django 5.2 and keeps the existing Django admin site and auth.
 UNFOLD = {
-    "SITE_TITLE": "مدیریت کارفنسا",
+    "SITE_TITLE": "مرکز کنترل کارفنسا",
     "SITE_HEADER": "کارفنسا",
-    "SITE_SUBHEADER": "پنل مدیریت",
+    "SITE_SUBHEADER": "مرکز کنترل سازمانی",
     "SITE_URL": "/",
     "SITE_SYMBOL": "dashboard",
     "SITE_ICON": lambda request: static("core/admin/brand-mark.svg"),
     "SHOW_VIEW_ON_SITE": False,
     "SHOW_HISTORY": True,
-    "THEME": "dark",
+    "THEME": None,  # Light/dark toggle; default follows system preference.
     "BORDER_RADIUS": "10px",
     "DASHBOARD_CALLBACK": "apps.core.admin_dashboard.dashboard_callback",
     "STYLES": [lambda request: static("core/admin/karfansa-admin.css")],
     "SCRIPTS": [lambda request: static("core/admin/karfansa-admin.js")],
     "COLORS": {
         "primary": {
-            "50": "#edf9f3",
-            "100": "#d7f2e3",
-            "200": "#b2e5cb",
-            "300": "#7bd2a8",
-            "400": "#42b982",
-            "500": "#209a68",
-            "600": "#147c53",
-            "700": "#126345",
-            "800": "#124f39",
-            "900": "#104130",
-            "950": "#08251b",
+            "50": "#EFF6FF",
+            "100": "#DBEAFE",
+            "200": "#BFDBFE",
+            "300": "#93C5FD",
+            "400": "#60A5FA",
+            "500": "#2563EB",
+            "600": "#1D4ED8",
+            "700": "#1E40AF",
+            "800": "#1E3A8A",
+            "900": "#0F172A",
+            "950": "#0B1220",
         },
     },
     "SIDEBAR": {
         "show_search": True,
-        "show_all_applications": True,
+        "show_all_applications": False,
+        "navigation": "apps.core.admin_navigation.sidebar_navigation",
     },
 }
 
@@ -103,6 +104,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "apps.management.middleware.ManagementSecurityMiddleware",
+    "apps.management.admin_security.AdminLoginThrottleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -151,7 +153,7 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 CSRF_USE_SESSIONS = False
 CSRF_COOKIE_HTTPONLY = False
-MANAGEMENT_ALLOWED_HOSTS = env.list("MANAGEMENT_ALLOWED_HOSTS", default=["console.karfansa.ir"])
+MANAGEMENT_ALLOWED_HOSTS = env.list("MANAGEMENT_ALLOWED_HOSTS", default=["karfansa.ir"])
 MANAGEMENT_TRUSTED_PROXY_IPS = env.list("MANAGEMENT_TRUSTED_PROXY_IPS", default=[])
 # Control Center authentication is email + password only in every environment.
 # The setting is retained for schema/API compatibility but is never enabled.

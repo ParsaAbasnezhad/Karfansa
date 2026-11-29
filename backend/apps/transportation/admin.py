@@ -1,15 +1,15 @@
 from django.contrib import admin
 
-from apps.core.admin import KarfansaModelAdmin
+from apps.core.admin import KarfansaModelAdmin, KarfansaTabularInline, image_preview
 
 from .models import TransportCompany, TransportCompanyImage, TransportMode, VehicleType
 
 
-class TransportCompanyImageInline(admin.TabularInline):
+class TransportCompanyImageInline(KarfansaTabularInline):
     model = TransportCompanyImage
-    extra = 0
-    can_delete = False
+    extra = 1
     fields = (
+        "preview",
         "image",
         "alt_text",
         "sort_order",
@@ -18,10 +18,12 @@ class TransportCompanyImageInline(admin.TabularInline):
         "reviewed_by",
         "created_at",
     )
-    readonly_fields = fields
+    readonly_fields = ("preview", "reviewed_by", "created_at")
+    autocomplete_fields = ("uploaded_by", "reviewed_by")
 
-    def has_add_permission(self, request, obj=None):
-        return False
+    @admin.display(description="پیش‌نمایش")
+    def preview(self, obj: TransportCompanyImage) -> str:
+        return image_preview(obj.image, alt=obj.alt_text or "گالری")
 
 
 @admin.register(TransportMode)
@@ -45,6 +47,7 @@ class VehicleTypeAdmin(KarfansaModelAdmin):
 class TransportCompanyAdmin(KarfansaModelAdmin):
     inlines = (TransportCompanyImageInline,)
     list_display = (
+        "logo_thumb",
         "name",
         "english_name",
         "organization",
@@ -85,17 +88,28 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
         "province",
         "city",
     )
-    list_select_related = ("country", "province", "city")
+    list_select_related = ("country", "province", "city", "organization")
     date_hierarchy = "created_at"
     ordering = ("name",)
-    readonly_fields = ("id", "created_at", "updated_at")
+    readonly_fields = ("id", "created_at", "updated_at", "logo_preview", "cover_preview")
     fieldsets = (
         (
             "اطلاعات شرکت",
             {"fields": ("name", "english_name", "slug", "national_id", "registration_number")},
         ),
         ("هویت کسب‌وکار", {"fields": ("organization",)}),
-        ("رسانه و معرفی", {"fields": ("logo", "cover_image", "description")}),
+        (
+            "رسانه و معرفی",
+            {
+                "fields": (
+                    "logo_preview",
+                    "logo",
+                    "cover_preview",
+                    "cover_image",
+                    "description",
+                )
+            },
+        ),
         ("خدمات حمل‌ونقل", {"fields": ("transport_types", "vehicle_types", "fleet_capacity")}),
         (
             "محدوده خدمات",
@@ -121,14 +135,36 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
         ("زمان‌ها", {"fields": ("id", "created_at", "updated_at")}),
     )
 
+    @admin.display(description="لوگو")
+    def logo_thumb(self, obj: TransportCompany) -> str:
+        return image_preview(obj.logo, alt=obj.name)
+
+    @admin.display(description="پیش‌نمایش لوگو")
+    def logo_preview(self, obj: TransportCompany) -> str:
+        return image_preview(obj.logo, alt=obj.name)
+
+    @admin.display(description="پیش‌نمایش کاور")
+    def cover_preview(self, obj: TransportCompany) -> str:
+        return image_preview(obj.cover_image, alt=obj.name)
+
 
 @admin.register(TransportCompanyImage)
 class TransportCompanyImageAdmin(KarfansaModelAdmin):
-    list_display = ("company", "sort_order", "review_status", "uploaded_by", "created_at")
+    list_display = (
+        "preview",
+        "company",
+        "sort_order",
+        "review_status",
+        "uploaded_by",
+        "created_at",
+    )
     list_filter = ("review_status",)
     list_select_related = ("company", "uploaded_by")
     search_fields = ("company__name", "alt_text")
-    readonly_fields = (
+    autocomplete_fields = ("company", "uploaded_by", "reviewed_by")
+    readonly_fields = ("preview", "reviewed_at", "created_at", "updated_at")
+    fields = (
+        "preview",
         "company",
         "image",
         "alt_text",
@@ -141,12 +177,6 @@ class TransportCompanyImageAdmin(KarfansaModelAdmin):
         "updated_at",
     )
 
-    def has_add_permission(self, request):
-        # The Control Center API routes every upload through the locked gallery service.
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
+    @admin.display(description="پیش‌نمایش")
+    def preview(self, obj: TransportCompanyImage) -> str:
+        return image_preview(getattr(obj, "image", None), alt=getattr(obj, "alt_text", "") or "گالری")

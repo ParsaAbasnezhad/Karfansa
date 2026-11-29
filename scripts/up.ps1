@@ -20,5 +20,6 @@ if (-not $SkipMigrate) {
 
 Write-Host ''
 Write-Host 'Karfansa is running:'
-Write-Host '  Site          http://localhost:5173'
-Write-Host '  API docs      http://localhost:8000/api/v1/docs'
+Write-Host '  Site             http://localhost:5173'
+Write-Host '  Control Center   http://127.0.0.1:8000/admin/'
+Write-Host '  API docs         http://localhost:8000/api/v1/docs'
