@@ -24,6 +24,7 @@ class OrganizationType(models.TextChoices):
     SUPPLIER = "supplier", "تأمین‌کننده"
     EXPORTER = "exporter", "صادرکننده"
     IMPORTER = "importer", "واردکننده"
+    TRANSPORTATION = "transportation", "حمل‌ونقل و لجستیک"
     OTHER = "other", "سایر"
 
 
@@ -46,6 +47,7 @@ class Organization(UUIDTimeStampedModel):
     organization_type = models.CharField(
         max_length=20, choices=OrganizationType.choices, default=OrganizationType.OTHER
     )
+    legal_entity_type = models.CharField(max_length=80, blank=True)
 
     # Registry identifiers. Length rules are intentionally loose (digits only) for now.
     national_id = models.CharField(max_length=20, blank=True, validators=[validate_digits])

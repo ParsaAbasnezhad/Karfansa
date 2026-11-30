@@ -30,7 +30,7 @@ def main() -> None:
 
         django.setup()
         old = [("services", "0004_alter_productlisting_options_and_more")]
-        new = [("services", "0005_inquirymessage_inquirynotification_and_more")]
+        new = [("services", "0006_remove_productinquiry_svc_inquiry_one_target_and_more")]
         executor = MigrationExecutor(connection)
         executor.migrate(old)
         historic = executor.loader.project_state(old).apps

@@ -27,6 +27,11 @@ def make_industry(**fields: Any) -> Industry:
 def make_transport_company(**fields: Any) -> TransportCompany:
     n = next(_counter)
     fields.setdefault("name", f"Carrier {n}")
+    fields.setdefault("is_verified", True)
+    fields.setdefault(
+        "registration_status",
+        "approved" if fields["is_verified"] else "draft",
+    )
     return TransportCompany.objects.create(**fields)
 
 

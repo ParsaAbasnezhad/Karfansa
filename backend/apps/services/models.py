@@ -428,6 +428,14 @@ class ProductInquiry(models.Model):
         "trade.TradeOpportunity", null=True, blank=True, on_delete=models.PROTECT,
         related_name="inquiries",
     )
+    transport_company = models.ForeignKey(
+        "transportation.TransportCompany",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="inquiries",
+        verbose_name="شرکت حمل‌ونقل",
+    )
     public_id = models.UUIDField(default=uuid4, unique=True, editable=False)
     client_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     owner_organization = models.ForeignKey(
@@ -489,18 +497,35 @@ class ProductInquiry(models.Model):
         ]
         constraints = [
             models.CheckConstraint(
-                condition=(models.Q(listing__isnull=False, trade_opportunity__isnull=True)
-                           | models.Q(listing__isnull=True, trade_opportunity__isnull=False)),
+                condition=(
+                    models.Q(
+                        listing__isnull=False,
+                        trade_opportunity__isnull=True,
+                        transport_company__isnull=True,
+                    )
+                    | models.Q(
+                        listing__isnull=True,
+                        trade_opportunity__isnull=False,
+                        transport_company__isnull=True,
+                    )
+                    | models.Q(
+                        listing__isnull=True,
+                        trade_opportunity__isnull=True,
+                        transport_company__isnull=False,
+                    )
+                ),
                 name="svc_inquiry_one_target",
             ),
         ]
 
     def __str__(self) -> str:
-        return f"درخواست {self.listing} از {self.buyer}"
+        target = self.trade_opportunity or self.transport_company or self.listing
+        return f"درخواست {target} از {self.buyer}"
 
     def clean(self) -> None:
-        if bool(self.listing_id) == bool(self.trade_opportunity_id):
-            raise ValidationError("درخواست باید دقیقاً یک آگهی یا فرصت تجاری داشته باشد.")
+        targets = (self.listing_id, self.trade_opportunity_id, self.transport_company_id)
+        if sum(bool(value) for value in targets) != 1:
+            raise ValidationError("درخواست باید دقیقاً یک هدف معتبر داشته باشد.")
         if self.listing_id and self.buyer_id:
             listing = self.listing
             if listing.seller_id and listing.seller.user_id == self.buyer_id:
@@ -511,6 +536,14 @@ class ProductInquiry(models.Model):
             ):
                 raise ValidationError(
                     {"buyer": "نمی‌توانید برای محصول شرکت خودتان درخواست بفرستید."}
+                )
+        if self.transport_company_id and self.buyer_id:
+            company = self.transport_company
+            if company.organization_id and company.organization.members.filter(
+                pk=self.buyer_id
+            ).exists():
+                raise ValidationError(
+                    {"buyer": "نمی‌توانید برای شرکت خودتان درخواست بفرستید."}
                 )
         if self.quantity is not None and self.quantity <= 0:
             raise ValidationError({"quantity": "مقدار درخواستی باید بیشتر از صفر باشد."})

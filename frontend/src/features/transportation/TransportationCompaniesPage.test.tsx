@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -102,8 +102,8 @@ describe('transportation directory', () => {
               slug: 'alpha-freight',
               name: 'باربری آلفا',
               english_name: 'Alpha Freight',
-              logo: null,
-              cover_image: null,
+              logo: '/media/companies/alpha-logo.png',
+              cover_image: '/media/companies/alpha-cover.jpg',
               description: 'حمل جاده‌ای داخلی',
               province: { name_fa: 'تهران' },
               city: { name_fa: 'تهران' },
@@ -135,10 +135,20 @@ describe('transportation directory', () => {
     )
 
     expect(
-      await screen.findByRole('heading', { name: 'شرکت‌های حمل‌ونقل کارفنسا' }),
+      await screen.findByRole('heading', { name: 'شرکت‌های حمل‌ونقل' }),
     ).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'باربری آلفا' })).toBeInTheDocument()
-    await user.click(screen.getByRole('option', { name: /حمل‌ونقل جاده‌ای/ }))
+    expect(document.querySelector('.tx-card-cover')).toHaveAttribute(
+      'src',
+      '/media/companies/alpha-cover.jpg',
+    )
+    expect(document.querySelector('.tx-card-logo-overlay img')).toHaveAttribute(
+      'src',
+      '/media/companies/alpha-logo.png',
+    )
+    const category = screen.getByRole('combobox', { name: 'نوع حمل' })
+    await within(category).findByRole('option', { name: 'حمل‌ونقل جاده‌ای' })
+    await user.selectOptions(category, 'road')
     expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain('transport_type=road')
 
     await user.click(screen.getByRole('link', { name: /باربری آلفا/ }))

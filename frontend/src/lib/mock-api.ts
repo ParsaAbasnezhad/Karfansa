@@ -114,6 +114,8 @@ const routes: Record<string, (p: QueryParams) => unknown> = {
     page_size: 6,
     total_pages: 0,
   }),
+  // Homepage previews are sourced from approved public Django records.
+  '/v1/transport-companies/homepage/': () => ({ items: [], counts: {} }),
   '/v1/analysis/': (p) => {
     const searchText = str(p.search, '').trim()
     const category = str(p.category, '')

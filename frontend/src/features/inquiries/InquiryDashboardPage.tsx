@@ -9,7 +9,7 @@ import './inquiries.css'
 
 export type Inquiry = {
   public_id: string
-  target_type: 'trade' | 'product' | 'service'
+  target_type: 'trade' | 'product' | 'service' | 'transport_company'
   target_title: string
   target_url: string
   owner_name: string
@@ -41,7 +41,12 @@ const categoryNames: Record<string, string> = {
   purchase: 'خرید و سفارش', partnership: 'همکاری تجاری', investment: 'سرمایه‌گذاری',
   supply: 'تأمین و عرضه', other: 'سایر',
 }
-const targetNames = { trade: 'فرصت تجاری', product: 'محصول', service: 'خدمت' }
+const targetNames = {
+  trade: 'فرصت تجاری',
+  product: 'محصول',
+  service: 'خدمت',
+  transport_company: 'شرکت حمل‌ونقل',
+}
 const metrics = [
   ['total', 'کل درخواست‌ها'], ['new', 'جدید'], ['reviewing', 'در حال بررسی'],
   ['accepted', 'پذیرفته‌شده'], ['rejected', 'ردشده'],
@@ -129,7 +134,7 @@ export function InquiryDashboardPage() {
           <div className={`iq-filters${mobileFilters ? ' is-open' : ''}`}>
             <label className="iq-search"><span className="sr-only">جست‌وجو</span><input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="جست‌وجو در موضوع، آگهی یا متقاضی…" /></label>
             <label><span className="sr-only">وضعیت</span><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}><option value="">همه وضعیت‌ها</option><option value="new">جدید</option><option value="reviewing">در حال بررسی</option><option value="accepted">پذیرفته‌شده</option><option value="rejected">ردشده</option></select></label>
-            <label><span className="sr-only">نوع آگهی</span><select value={targetType} onChange={(event) => { setTargetType(event.target.value); setPage(1) }}><option value="">همه موارد</option><option value="trade">فرصت تجاری</option><option value="product">محصول</option><option value="service">خدمت</option></select></label>
+            <label><span className="sr-only">نوع آگهی</span><select value={targetType} onChange={(event) => { setTargetType(event.target.value); setPage(1) }}><option value="">همه موارد</option><option value="trade">فرصت تجاری</option><option value="product">محصول</option><option value="service">خدمت</option><option value="transport_company">شرکت حمل‌ونقل</option></select></label>
             <label><span className="sr-only">ترتیب</span><select value={ordering} onChange={(event) => setOrdering(event.target.value)}><option value="newest">تازه‌ترین</option><option value="oldest">قدیمی‌ترین</option></select></label>
           </div>
           {list.isPending ? <p className="iq-list-state">در حال دریافت درخواست‌ها…</p> : list.isError ? <div className="iq-list-state" role="alert">{errorText(list.error)} <button type="button" onClick={() => void list.refetch()}>تلاش دوباره</button></div> : list.data.results.length === 0 ? <p className="iq-list-state">درخواستی با این فیلترها پیدا نشد.</p> : (
@@ -146,7 +151,7 @@ export function InquiryDashboardPage() {
             <button className="iq-detail-back" onClick={closeDetail}><Icon name="arrow-l" /> بازگشت به فهرست</button>
             {detail.isPending ? <p className="iq-list-state">در حال دریافت جزئیات…</p> : detail.isError ? <p className="iq-list-state" role="alert">{errorText(detail.error)}</p> : detail.data && <>
               <div className="iq-detail-head"><span className="iq-eyebrow">پرونده همکاری</span><h2>{detail.data.subject}</h2><span className={`iq-status management-badge is-${detail.data.status}`}>{detail.data.status_display}</span></div>
-              <Link className="iq-target-link" to={detail.data.target_url}><span>{targetNames[detail.data.target_type]}</span><strong>{detail.data.target_title}</strong><small>مشاهده آگهی <Icon name="arrow-l" /></small></Link>
+              <Link className="iq-target-link" to={detail.data.target_url}><span>{targetNames[detail.data.target_type]}</span><strong>{detail.data.target_title}</strong><small>{detail.data.target_type === 'transport_company' ? 'مشاهده پروفایل شرکت' : 'مشاهده آگهی'} <Icon name="arrow-l" /></small></Link>
               <dl className="iq-detail-facts"><div><dt>متقاضی</dt><dd>{detail.data.applicant_name}</dd></div><div><dt>منتشرکننده</dt><dd>{detail.data.owner_name}</dd></div><div><dt>نوع درخواست</dt><dd>{categoryNames[detail.data.category] || detail.data.category}</dd></div><div><dt>ثبت‌شده در</dt><dd>{formatShortDate(detail.data.created_at)} · {formatClock(detail.data.created_at)}</dd></div></dl>
               <section className="iq-detail-section"><h3>شرح درخواست</h3><p>{detail.data.message}</p></section>
               {detail.data.viewer_role === 'owner' && !['accepted', 'rejected', 'closed'].includes(detail.data.status) && <div className="iq-status-actions"><h3>مدیریت وضعیت</h3>{['reviewing', 'accepted', 'rejected'].filter((value) => value !== detail.data.status).map((value) => <button key={value} disabled={statusMutation.isPending} onClick={() => statusMutation.mutate(value)}>{value === 'reviewing' ? 'در حال بررسی' : value === 'accepted' ? 'پذیرش' : 'رد درخواست'}</button>)}{statusMutation.isError && <p role="alert">{errorText(statusMutation.error)}</p>}</div>}

@@ -8,7 +8,7 @@ describe('HomePage (mock API)', () => {
   it('renders transport and analysis sections without news or financial markets', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'true')
     renderWithProviders(<HomePage />)
-    expect(await screen.findByRole('heading', { name: 'شرکت‌های حمل و نقل' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'شرکت‌های حمل‌ونقل' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'تحلیل و گزارش' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'بازارهای مالی' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'اپلیکیشن کارفنسا' })).toBeInTheDocument()

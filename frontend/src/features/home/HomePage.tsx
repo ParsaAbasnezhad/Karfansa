@@ -19,7 +19,6 @@ export function HomePage() {
       <TransportSection />
       <AnalysisSection />
       <PwaPromoCard placement="home" />
-      <p className="foot-note">عنوان‌ها و نام‌ها نمونه و فرضی است.</p>
     </>
   )
 }

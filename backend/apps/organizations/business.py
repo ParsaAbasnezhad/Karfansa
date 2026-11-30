@@ -103,7 +103,9 @@ def list_identities(user: User, active: ActiveIdentity | None) -> list[dict[str,
                 "role": membership.role,
                 "verification_status": org.verification_status,
                 "is_active_context": bool(
-                    active and active.kind == "organization" and active.organization
+                    active
+                    and active.kind == "organization"
+                    and active.organization
                     and active.organization.pk == org.pk
                 ),
             }
@@ -533,11 +535,19 @@ def document_for_user(user: User, document_id: int) -> VerificationDocument:
             raise ApiError("مدرک پیدا نشد.", status_code=404)
         return document
     if model is Organization:
-        if not OrganizationMember.objects.filter(
+        from apps.transportation.models import TransportCompany
+
+        transport_linked = TransportCompany.objects.filter(
+            organization_id=document.object_id
+        ).exists()
+        memberships = OrganizationMember.objects.filter(
             organization_id=document.object_id,
             user=user,
             status=MembershipStatus.ACTIVE,
-        ).exists():
+        )
+        if transport_linked:
+            memberships = memberships.filter(role__in=VERIFICATION_ROLES)
+        if not memberships.exists():
             raise ApiError("مدرک پیدا نشد.", status_code=404)
         return document
     raise ApiError("مدرک پیدا نشد.", status_code=404)
@@ -676,9 +686,11 @@ def dashboard(user: User, identity: ActiveIdentity | None) -> dict[str, Any]:
         org = identity.organization
         from apps.transportation.models import TransportCompany
 
-        transportation_company_id = TransportCompany.objects.filter(
-            organization=org, is_active=True
-        ).values_list("pk", flat=True).first()
+        transportation_company_id = (
+            TransportCompany.objects.filter(organization=org, is_active=True)
+            .values_list("pk", flat=True)
+            .first()
+        )
         listings = ProductListing.objects.filter(organization=org)
         inquiries = ProductInquiry.objects.filter(
             listing__organization=org,

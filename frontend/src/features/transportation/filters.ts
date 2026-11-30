@@ -37,17 +37,23 @@ export function transportIsNarrowed(state: TransportFiltersState) {
 export function useTransportQueryState() {
   const [params, setParams] = useSearchParams()
   const state = useMemo<TransportFiltersState>(
-    () => ({
-      q: params.get('q') ?? '',
-      type: params.get('type') ?? '',
-      province: params.get('province') ?? '',
-      city: params.get('city') ?? '',
-      coverage: params.get('coverage') ?? '',
-      verified: params.get('verified') ?? '',
-      service: params.get('service') ?? '',
-      ordering: params.get('ordering') ?? '',
-      page: Math.max(Number(params.get('page') || 1), 1),
-    }),
+    () => {
+      const requestedPage = Number(params.get('page') || 1)
+      return {
+        q: params.get('q') ?? '',
+        type: params.get('type') ?? '',
+        province: params.get('province') ?? '',
+        city: params.get('city') ?? '',
+        coverage: params.get('coverage') ?? '',
+        verified: params.get('verified') ?? '',
+        service: params.get('service') ?? '',
+        ordering: params.get('ordering') ?? '',
+        page:
+          Number.isSafeInteger(requestedPage) && requestedPage > 0
+            ? requestedPage
+            : 1,
+      }
+    },
     [params],
   )
 

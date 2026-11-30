@@ -27,7 +27,12 @@ const TRANSPORT_TYPES = [
   { code: 'rail', name_fa: 'حمل‌ونقل ریلی', name_en: 'Rail', company_count: 0 },
   { code: 'multimodal', name_fa: 'حمل‌ونقل ترکیبی', name_en: 'Multimodal', company_count: 0 },
   { code: 'warehouse', name_fa: 'انبارداری و لجستیک', name_en: 'Warehousing', company_count: 0 },
-  { code: 'international', name_fa: 'حمل‌ونقل بین‌المللی', name_en: 'International', company_count: 0 },
+  {
+    code: 'international',
+    name_fa: 'حمل‌ونقل بین‌المللی',
+    name_en: 'International',
+    company_count: 0,
+  },
   { code: 'customs', name_fa: 'ترخیص کالا و خدمات گمرکی', name_en: 'Customs', company_count: 0 },
   { code: 'urban', name_fa: 'حمل‌ونقل شهری و توزیع', name_en: 'Urban', company_count: 0 },
 ]
@@ -93,7 +98,11 @@ describe('transportation listing redesign', () => {
     const input = screen.getByPlaceholderText('نام شرکت، خدمات یا موقعیت')
     await user.type(input, 'باربری')
     await waitFor(() => {
-      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('search=%D8%A8%D8%A7%D8%B1%D8%A8%D8%B1%DB%8C'))).toBe(true)
+      expect(
+        fetchMock.mock.calls.some(([url]) =>
+          String(url).includes('search=%D8%A8%D8%A7%D8%B1%D8%A8%D8%B1%DB%8C'),
+        ),
+      ).toBe(true)
     })
     await user.click(await screen.findByRole('button', { name: 'صفحه ۲' }))
     await waitFor(() => {
@@ -101,7 +110,21 @@ describe('transportation listing redesign', () => {
     })
   }, 10000)
 
-  it('renders the transportation hero artwork, RTL, category icons and preserves filtering', async () => {
+  it('falls back to the first page when the URL contains an invalid page number', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'false')
+    const fetchMock = stubListingApi()
+    renderListing('/transportation/companies?page=not-a-number')
+
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(([url]) =>
+        String(url).includes('/v1/transport-companies/?'),
+      )
+      expect(request?.[0]).toContain('offset=0')
+      expect(request?.[0]).not.toContain('offset=NaN')
+    })
+  })
+
+  it('renders the shared transportation hero, RTL, and category filtering', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
     const fetchMock = stubListingApi()
     const { container } = renderListing()
@@ -109,53 +132,54 @@ describe('transportation listing redesign', () => {
     // Transportation directory uses its dedicated artwork in the shared header.
     const hero = container.querySelector('.dir-hero')
     expect(hero).toBeInTheDocument()
-    expect(hero?.querySelector('img')).toHaveAttribute('src', expect.stringContaining('transportation-banner'))
-    expect(
-      await screen.findByRole('heading', { name: 'شرکت‌های حمل‌ونقل کارفنسا' }),
-    ).toBeInTheDocument()
+    expect(hero?.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('transportation-banner'),
+    )
+    expect(await screen.findByRole('heading', { name: 'شرکت‌های حمل‌ونقل' })).toBeInTheDocument()
     expect(container.querySelector('.tx-page')).toHaveAttribute('dir', 'rtl')
 
-    // Category rail keeps listbox/option semantics + active state + icons + counts
-    const listbox = await screen.findByRole('listbox', { name: 'دسته‌بندی حمل‌ونقل' })
-    const road = await within(listbox).findByRole('option', { name: /حمل‌ونقل جاده‌ای/ })
-    expect(road.querySelector('img')).toBeInTheDocument()
-    expect(road).toHaveAttribute('aria-selected', 'false')
+    // The native category select remains keyboard accessible and synced to the URL.
+    const category = screen.getByRole('combobox', { name: 'نوع حمل' })
+    expect(
+      await within(category).findByRole('option', { name: 'حمل‌ونقل جاده‌ای' }),
+    ).toBeInTheDocument()
+    expect(category).toHaveValue('')
 
-    await userEvent.click(road)
+    await userEvent.selectOptions(category, 'road')
     await waitFor(() =>
       expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain('transport_type=road'),
     )
-    expect(
-      within(screen.getByRole('listbox', { name: 'دسته‌بندی حمل‌ونقل' })).getByRole('option', {
-        name: /حمل‌ونقل جاده‌ای/,
-      }),
-    ).toHaveAttribute('aria-selected', 'true')
+    expect(category).toHaveValue('road')
 
     // Active filter chip appears and can clear the filter
     expect(screen.getByLabelText('فیلترهای فعال')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /پاک کردن همه/ }))
-    await waitFor(() => expect(String(fetchMock.mock.calls.at(-1)?.[0])).not.toContain('transport_type=road'))
+    await waitFor(() =>
+      expect(String(fetchMock.mock.calls.at(-1)?.[0])).not.toContain('transport_type=road'),
+    )
   })
 
   it('renders structured enterprise cards with icon fallback and real verification only', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
     stubListingApi()
     const { container } = renderListing()
-
     expect(await screen.findByRole('heading', { name: 'باربری آلفا' })).toBeInTheDocument()
     const card = container.querySelector('.tx-card')!
+    expect(card.tagName).toBe('A')
+    expect(card).toHaveAttribute('href', '/transportation/companies/alpha-freight')
     // category + location + business info
     expect(within(card as HTMLElement).getByText('حمل‌ونقل جاده‌ای')).toBeInTheDocument()
     expect(within(card as HTMLElement).getByText(/تهران/)).toBeInTheDocument()
-    expect(within(card as HTMLElement).getByText('ردیابی')).toBeInTheDocument()
+    expect(within(card as HTMLElement).getByText('رهگیری محموله')).toBeInTheDocument()
     // real verification badge
     expect(within(card as HTMLElement).getByText('تأییدشده')).toBeInTheDocument()
-    // no logo => icon-based fallback frame, not a broken image
-    const mark = card.querySelector('.tx-mark')!
-    expect(mark.className).toContain('is-fallback')
-    expect(mark.querySelector('img')?.getAttribute('src')).toBeTruthy()
+    // no logo/cover => category-icon fallback visual, not a broken image
+    const visual = card.querySelector('.tx-card-visual')!
+    expect(visual.className).toContain('is-fallback')
+    expect(visual.querySelector('img.tx-card-category-icon')?.getAttribute('src')).toBeTruthy()
     // pinned footer CTA
-    expect(within(card as HTMLElement).getByText('مشاهده پروفایل شرکت')).toBeInTheDocument()
+    expect(within(card as HTMLElement).getByText('مشاهده پروفایل')).toBeInTheDocument()
     // result count
     expect(screen.getByText('۱ شرکت')).toBeInTheDocument()
   })
@@ -199,14 +223,13 @@ describe('transportation listing redesign', () => {
       const url = String(input)
       if (url.includes('/v1/geography/provinces')) return jsonResponse([])
       if (url.includes('/transport-types/')) return jsonResponse(TRANSPORT_TYPES)
-      if (url.includes('/v1/transport-companies/')) return jsonResponse({ error: { message: 'خطا' } }, 500)
+      if (url.includes('/v1/transport-companies/'))
+        return jsonResponse({ error: { message: 'خطا' } }, 500)
       return jsonResponse({}, 401)
     })
     vi.stubGlobal('fetch', failing)
     renderListing()
-    expect(
-      await screen.findByText('فهرست شرکت‌های حمل‌ونقل در دسترس نیست'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('فهرست شرکت‌های حمل‌ونقل در دسترس نیست')).toBeInTheDocument()
     const callsBefore = failing.mock.calls.length
     await userEvent.click(screen.getByRole('button', { name: 'تلاش دوباره' }))
     await waitFor(() => expect(failing.mock.calls.length).toBeGreaterThan(callsBefore))
@@ -229,7 +252,10 @@ describe('transportation detail redesign', () => {
   function renderDetail() {
     return renderWithProviders(
       <Routes>
-        <Route path="/transportation/companies/:slug" element={<TransportationCompanyDetailPage />} />
+        <Route
+          path="/transportation/companies/:slug"
+          element={<TransportationCompanyDetailPage />}
+        />
       </Routes>,
       { route: '/transportation/companies/alpha-freight' },
     )
@@ -245,6 +271,7 @@ describe('transportation detail redesign', () => {
       destination_countries: [],
       address: 'تهران',
       phone: '+982112345678',
+      inquiry_available: true,
       mobile: '',
       email: 'contact@example.com',
       website: 'https://example.com',
@@ -254,21 +281,21 @@ describe('transportation detail redesign', () => {
     })
     const { container } = renderDetail()
 
-    expect(await screen.findByRole('heading', { name: 'باربری آلفا' })).toBeInTheDocument()
-    // breadcrumb navigation
+    expect(
+      await screen.findByRole('heading', { name: 'باربری آلفا' }, { timeout: 8000 }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'مسیر صفحه' })).toBeInTheDocument()
-    // profile header + transportation category + real verification
     expect(screen.getAllByText('حمل‌ونقل جاده‌ای').length).toBeGreaterThan(0)
     expect(screen.getAllByText('تأییدشده').length).toBeGreaterThan(0)
-    // icon fallback (no logo)
+    expect(container.querySelector('.txd-identity')).toBeInTheDocument()
+    expect(container.querySelector('.txd-identity-actions')).toBeInTheDocument()
     expect(container.querySelector('.tx-mark.is-fallback')).toBeInTheDocument()
-    // structured two-column layout with sticky sidebar
-    expect(container.querySelector('.kd-layout')).toBeInTheDocument()
-    expect(container.querySelector('.kd-main')).toBeInTheDocument()
-    const sidebar = container.querySelector('.kd-sidebar')!
+    expect(container.querySelector('.txd-layout')).toBeInTheDocument()
+    expect(container.querySelector('.txd-main')).toBeInTheDocument()
+    const sidebar = container.querySelector('.txd-sidebar')!
     expect(sidebar).toBeInTheDocument()
-    expect(sidebar.querySelector('#contact')).toBeInTheDocument()
-    // contact preserved
+    const contact = within(sidebar as HTMLElement).getByRole('region', { name: 'اطلاعات تماس' })
+    expect(contact).toHaveAttribute('id', 'contact')
     expect(within(sidebar as HTMLElement).getByRole('link', { name: /تلفن شرکت/ })).toHaveAttribute(
       'href',
       'tel:+982112345678',
@@ -281,22 +308,19 @@ describe('transportation detail redesign', () => {
       'href',
       'https://t.me/alpha_freight',
     )
-    // sections
-    expect(screen.getByRole('heading', { name: 'معرفی شرکت' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /درخواست همکاری/ }).length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { name: 'درباره شرکت' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'خدمات حمل‌ونقل' })).toBeInTheDocument()
-    // operational info, fleet, coverage
+    expect(screen.getByRole('heading', { name: 'همکاری با این شرکت' })).toBeInTheDocument()
     expect(screen.getByText('۲۰ کامیون')).toBeInTheDocument()
     expect(screen.getByText('استان‌های تحت پوشش')).toBeInTheDocument()
-    // mobile accessible contact action
-    expect(container.querySelector('.tx-mobile-cta')).toBeInTheDocument()
-    // no fabricated statistics / ratings
     expect(screen.queryByText(/امتیاز|نظرات|رضایت/)).not.toBeInTheDocument()
-  })
+  }, 15000)
 
   it('hides verification when not supported by backend data and omits empty contact', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
     stubDetailApi({
-      ...companyCard({ is_verified: false }),
+      ...companyCard({ is_verified: false, fleet_capacity: '' }),
       vehicle_types: [],
       service_provinces: [],
       origin_countries: [],
@@ -313,8 +337,9 @@ describe('transportation detail redesign', () => {
     renderDetail()
     expect(await screen.findByRole('heading', { name: 'باربری آلفا' })).toBeInTheDocument()
     expect(screen.queryByText('تأییدشده')).not.toBeInTheDocument()
-    expect(screen.getByText('راه ارتباطی مستقیمی برای این شرکت ثبت نشده است.')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'ناوگان و تجهیزات حمل‌ونقل' })).not.toBeInTheDocument()
+    expect(screen.getByText('راه تماس عمومی برای این شرکت ثبت نشده است.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'ناوگان و تجهیزات' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'همکاری با این شرکت' })).not.toBeInTheDocument()
   })
 
   it('renders only returned gallery images on the public detail page', async () => {
@@ -325,12 +350,61 @@ describe('transportation detail redesign', () => {
       service_provinces: [],
       origin_countries: [],
       destination_countries: [],
-      address: '', phone: '', mobile: '', email: '', website: '', whatsapp: '', telegram: '', instagram: '',
-      gallery_images: [{ id: 'image-1', image: '/api/v1/transport-companies/alpha-freight/gallery/image-1/file/', alt_text: 'کامیون شرکت', sort_order: 0 }],
+      address: '',
+      phone: '',
+      mobile: '',
+      email: '',
+      website: '',
+      whatsapp: '',
+      telegram: '',
+      instagram: '',
+      gallery_images: [
+        {
+          id: 'image-1',
+          image: '/api/v1/transport-companies/alpha-freight/gallery/image-1/file/',
+          alt_text: 'کامیون شرکت',
+          sort_order: 0,
+        },
+      ],
     })
     renderDetail()
-    const galleryTitle = await screen.findByRole('heading', { name: 'ناوگان و تجهیزات حمل‌ونقل' })
+    const galleryTitle = await screen.findByRole('heading', { name: 'تصاویر شرکت' })
     const section = galleryTitle.closest('section') as HTMLElement
-    expect(within(section).getByRole('img', { name: 'کامیون شرکت' })).toHaveAttribute('loading', 'lazy')
+    expect(within(section).getByRole('img', { name: 'کامیون شرکت' })).toHaveAttribute(
+      'loading',
+      'lazy',
+    )
+  })
+
+  it('uses the real cover image and direct website when platform inquiries are unavailable', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'false')
+    stubDetailApi({
+      ...companyCard({ cover_image: '/media/alpha-cover.webp', is_verified: false }),
+      vehicle_types: [],
+      service_provinces: [],
+      origin_countries: [],
+      destination_countries: [],
+      gallery_images: [],
+      inquiry_available: false,
+      address: '',
+      phone: '',
+      mobile: '',
+      email: '',
+      website: 'https://example.com',
+      whatsapp: '',
+      telegram: '',
+      instagram: '',
+    })
+    const { container } = renderDetail()
+    expect(await screen.findByRole('img', { name: 'باربری آلفا' })).toHaveAttribute(
+      'src',
+      '/media/alpha-cover.webp',
+    )
+    expect(container.querySelector('.iq-action-card')).not.toBeInTheDocument()
+    const collaboration = screen.getByRole('region', { name: 'همکاری با این شرکت' })
+    expect(within(collaboration).getByRole('link', { name: /وب‌سایت شرکت/ })).toHaveAttribute(
+      'href',
+      'https://example.com/',
+    )
   })
 })

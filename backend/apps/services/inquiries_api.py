@@ -41,7 +41,12 @@ STATUS_LABELS = {
     "replied": "در حال بررسی",
     "closed": "بسته‌شده",
 }
-TARGET_LABELS = {"trade": "فرصت تجاری", "product": "محصول", "service": "خدمت"}
+TARGET_LABELS = {
+    "trade": "فرصت تجاری",
+    "product": "محصول",
+    "service": "خدمت",
+    "transport_company": "شرکت حمل‌ونقل",
+}
 KINDS = {
     "new": "درخواست همکاری جدید",
     "owner_reply": "پاسخ به درخواست همکاری",
@@ -141,6 +146,9 @@ def _target(inquiry: ProductInquiry) -> tuple[str, str, str]:
     if inquiry.trade_opportunity_id:
         item = inquiry.trade_opportunity
         return "trade", item.title, f"/trade/{item.slug}"
+    if inquiry.transport_company_id:
+        item = inquiry.transport_company
+        return "transport_company", item.name, f"/transportation/companies/{item.slug}"
     item = inquiry.listing
     kind = item.listing_kind
     return kind, item.title, f"/services/listings/{item.slug}"
@@ -179,6 +187,7 @@ def _queryset():
     return ProductInquiry.objects.select_related(
         "listing",
         "trade_opportunity",
+        "transport_company",
         "buyer",
         "owner_organization",
         "owner_seller",
@@ -259,6 +268,15 @@ def _notify(inquiry: ProductInquiry, kind: str, *, owner: bool) -> None:
 
 
 def _resolve_target(target_type: str, slug: str):
+    if target_type == "transport_company":
+        from apps.transportation.selectors import get_public_transport_company
+
+        item = get_public_transport_company(slug)
+        if item.organization_id is None:
+            raise ApiError(
+                "این شرکت امکان دریافت درخواست همکاری در کارفنسا را ندارد.", status_code=404
+            )
+        return {"transport_company": item, "owner_organization": item.organization}
     if target_type == "trade":
         from apps.trade.selectors import public_opportunities
 
@@ -388,6 +406,8 @@ def _filtered(queryset, status: str, target_type: str, search: str, ordering: st
     if target_type:
         if target_type == "trade":
             queryset = queryset.filter(trade_opportunity__isnull=False)
+        elif target_type == "transport_company":
+            queryset = queryset.filter(transport_company__isnull=False)
         elif target_type in {"product", "service"}:
             queryset = queryset.filter(listing__listing_kind=target_type)
         else:
@@ -398,6 +418,7 @@ def _filtered(queryset, status: str, target_type: str, search: str, ordering: st
             | Q(message__icontains=search)
             | Q(listing__title__icontains=search)
             | Q(trade_opportunity__title__icontains=search)
+            | Q(transport_company__name__icontains=search)
             | Q(buyer__first_name__icontains=search)
             | Q(buyer__last_name__icontains=search)
         )
@@ -628,9 +649,9 @@ def notifications(request: HttpRequest) -> NotificationPageOut:
         Q(inquiry__buyer=user) | Q(inquiry__in=ProductInquiry.objects.filter(scope))
     )
     unread = visible.filter(read_at__isnull=True).count()
-    items = visible.select_related("inquiry__listing", "inquiry__trade_opportunity").order_by(
-        "-created_at"
-    )[:20]
+    items = visible.select_related(
+        "inquiry__listing", "inquiry__trade_opportunity", "inquiry__transport_company"
+    ).order_by("-created_at")[:20]
     return NotificationPageOut(
         results=[
             NotificationOut(

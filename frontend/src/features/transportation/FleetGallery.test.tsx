@@ -45,4 +45,38 @@ describe('public fleet gallery', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(opener).toHaveFocus()
   })
+
+  it('keeps the preview compact while allowing every approved image in the lightbox', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<FleetGallery images={galleryImages(4)} />)
+    const gallery = container.querySelector('.tx-gallery') as HTMLElement
+    expect(within(gallery).getAllByRole('img')).toHaveLength(3)
+
+    await user.click(within(gallery).getByRole('button', { name: /نمایش تصویر 3 از 4/ }))
+    await user.click(screen.getByRole('button', { name: 'تصویر بعدی' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'نمایش تصاویر ناوگان و تجهیزات' })
+    expect(within(dialog).getByRole('img')).toHaveAttribute('alt', 'کامیون 4')
+    expect(within(dialog).getByText('4 از 4')).toBeInTheDocument()
+  })
+
+  it('portals the lightbox outside transformed page sections', async () => {
+    const user = userEvent.setup()
+    const previousOverflow = document.body.style.overflow
+    render(
+      <div style={{ transform: 'translateY(1px)' }}>
+        <FleetGallery images={galleryImages(1)} />
+      </div>,
+    )
+
+    await user.click(screen.getByRole('button', { name: /نمایش تصویر 1 از 1/ }))
+    const dialog = screen.getByRole('dialog', { name: 'نمایش تصاویر ناوگان و تجهیزات' })
+    expect(dialog.closest('.txg-backdrop')?.parentElement).toBe(document.body)
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(screen.getByRole('button', { name: 'بستن تصویر' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.body.style.overflow).toBe(previousOverflow)
+  })
 })

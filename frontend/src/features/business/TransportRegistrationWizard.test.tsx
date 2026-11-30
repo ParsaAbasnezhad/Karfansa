@@ -1,0 +1,88 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderWithProviders } from '@/test/render'
+import { TransportRegistrationWizard } from './TransportRegistrationWizard'
+
+const user = {
+  email: 'owner@example.com',
+  phone: '09120000000',
+  first_name: 'مینا',
+  last_name: 'احمدی',
+  date_joined: '2026-01-01',
+  province_id: null,
+  province_name: null,
+  city_id: null,
+  city_name: null,
+}
+
+function installFetch() {
+  const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
+    const url = String(input)
+    let data: unknown
+    if (url.endsWith('/v1/auth/me')) data = user
+    else if (url.endsWith('/v1/business/identities')) data = { identities: [], active: null }
+    else if (url.includes('/v1/geography/countries/'))
+      data = [{ id: 1, iso2: 'IR', name_fa: 'ایران' }]
+    else if (url.includes('/v1/geography/provinces/')) data = [{ id: 11, name_fa: 'تهران' }]
+    else if (url.endsWith('/v1/transport-companies/transport-types/'))
+      data = [{ code: 'road', name_fa: 'جاده‌ای' }]
+    else if (url.endsWith('/v1/transport-companies/vehicle-types/'))
+      data = [{ slug: 'truck', name_fa: 'کامیون', mode_code: 'road' }]
+    else throw new Error(`Unexpected request: ${url}`)
+    return { ok: true, status: 200, json: async () => data }
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+describe('transport registration wizard', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_USE_MOCK', 'false')
+    localStorage.removeItem('karfansa-transport-registration-draft')
+  })
+
+  it('opens inside the business workspace and requires legal fields before continuing', async () => {
+    const fetchMock = installFetch()
+    renderWithProviders(<TransportRegistrationWizard />, {
+      route: '/business/transportation/register',
+    })
+    expect(await screen.findByRole('heading', { name: 'ثبت و مدیریت شرکت حمل‌ونقل' })).toBeVisible()
+    expect(screen.getByRole('complementary', { name: 'پیشرفت ثبت‌نام' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: /ادامه/ }))
+    expect(screen.getByRole('heading', { name: 'اطلاعات حقوقی' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: /ادامه/ }))
+    expect(screen.getByText('بخش‌های ضروری این مرحله را تکمیل کنید.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'اطلاعات حقوقی' })).toBeVisible()
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) =>
+          String(url).includes('/business/organizations') &&
+          (init as RequestInit | undefined)?.method === 'POST',
+      ),
+    ).toBe(false)
+  })
+
+  it('changes coverage fields with the selected scope and keeps submission disabled for an incomplete draft', async () => {
+    installFetch()
+    renderWithProviders(<TransportRegistrationWizard />, {
+      route: '/business/transportation/register?step=4',
+    })
+    expect(await screen.findByRole('heading', { name: 'خدمات و ناوگان' })).toBeVisible()
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: /محدوده فعالیت/ }),
+      'domestic',
+    )
+    expect(screen.getByText('استان‌های تحت پوشش')).toBeVisible()
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: /محدوده فعالیت/ }),
+      'international',
+    )
+    expect(screen.getByText('کشورهای مبدأ')).toBeVisible()
+    expect(screen.getByText('کشورهای مقصد')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: /بررسی و ارسال/ }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /ارسال برای بررسی/ })).toBeDisabled(),
+    )
+  })
+})

@@ -19,6 +19,7 @@ import { ContactPage } from '@/features/about/ContactPage'
 import { AuthPage } from '@/features/auth/AuthPage'
 import { AccountPage } from '@/features/account/AccountPage'
 import { BusinessDashboardPage } from '@/features/business/BusinessDashboardPage'
+import { TransportRegistrationWizard } from '@/features/business/TransportRegistrationWizard'
 import { JoinPage } from '@/features/business/JoinPage'
 import { CompaniesPage } from '@/features/companies/CompaniesPage'
 import { CompanyProfilePage } from '@/features/companies/CompanyProfilePage'
@@ -96,6 +97,7 @@ function isLoginPath(pathname: string) {
 
 const pageTitles: { paths: string[]; title: string }[] = [
   { paths: ['/business'], title: 'داشبورد کسب‌وکار' },
+  { paths: ['/business/transportation/register'], title: 'ثبت شرکت حمل‌ونقل' },
   { paths: ['/about'], title: 'درباره ما' },
   { paths: ['/contact'], title: 'تماس با ما' },
   { paths: ['/analysis', '/analysis/:slug'], title: 'تحلیل و گزارش' },
@@ -167,6 +169,7 @@ function AppRoutes() {
         <Routes location={siteLocation}>
           <Route element={<ManagementLayout />}>
             <Route path="/business" element={<BusinessDashboardPage />} />
+            <Route path="/business/transportation/register" element={<TransportRegistrationWizard />} />
             <Route path="/account" element={<AccountPage />} />
             <Route
               path="/account/inquiries"

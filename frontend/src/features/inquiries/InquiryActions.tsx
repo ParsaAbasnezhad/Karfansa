@@ -4,7 +4,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import { apiGet, apiPost, type ApiError } from '@/lib/api-client'
 import './inquiries.css'
 
-type TargetType = 'trade' | 'product' | 'service'
+type TargetType = 'trade' | 'product' | 'service' | 'transport_company'
 type Contact = { owner_name: string; channels: { label: string; href: string }[] }
 type Draft = { category: string; subject: string; message: string }
 
@@ -20,11 +20,12 @@ const categories = [
   ['investment', 'سرمایه‌گذاری'], ['supply', 'تأمین و عرضه'], ['other', 'سایر'],
 ] as const
 
-export function InquiryActions({ targetType, slug, title, ownerName }: {
+export function InquiryActions({ targetType, slug, title, ownerName, showContactButton = true }: {
   targetType: TargetType
   slug: string
   title: string
   ownerName: string
+  showContactButton?: boolean
 }) {
   const { data: user, isPending: authPending } = useAuth()
   const navigate = useNavigate()
@@ -140,9 +141,11 @@ export function InquiryActions({ targetType, slug, title, ownerName }: {
         <button ref={triggerRef} type="button" className="iq-button is-primary" onClick={begin} disabled={authPending}>
           <span aria-hidden="true">↗</span> درخواست همکاری
         </button>
-        <button type="button" className="iq-button is-outline" onClick={showContact}>
-          ارتباط مستقیم
-        </button>
+        {showContactButton && (
+          <button type="button" className="iq-button is-outline" onClick={showContact}>
+            ارتباط مستقیم
+          </button>
+        )}
       </div>
       {contactOpen && (
         <div className="iq-contact-panel">

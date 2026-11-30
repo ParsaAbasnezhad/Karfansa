@@ -12,6 +12,7 @@ from django.db import IntegrityError, transaction
 from django.test import Client
 
 from apps.accounts.models import User
+from apps.core.verification import VerificationStatus
 from apps.organizations.models import MemberRole, MembershipStatus, OrganizationMember
 from apps.services.inquiries_api import _safe_url
 from apps.services.models import (
@@ -24,7 +25,7 @@ from apps.services.models import (
     ServiceCategory,
 )
 from apps.trade.models import TradeOpportunity
-from tests.factories import make_organization, province
+from tests.factories import make_organization, make_transport_company, province
 
 pytestmark = pytest.mark.django_db
 URL = "/api/v1/inquiries"
@@ -121,6 +122,72 @@ def test_create_track_and_idempotency(client: Client, kind: str) -> None:
     client.get(f"{URL}/{public_id}")
     assert not client.get(f"{URL}/received").json()["results"][0]["unread"]
     assert client.get(f"{URL}/notifications/list").json()["unread_count"] == 0
+
+
+def test_transport_company_inquiries_use_existing_workflow(client: Client) -> None:
+    cache.clear()
+    owner, applicant = user(101), user(102)
+    organization = make_organization(verification_status=VerificationStatus.VERIFIED)
+    OrganizationMember.objects.create(
+        organization=organization,
+        user=owner,
+        role=MemberRole.OWNER,
+        status=MembershipStatus.ACTIVE,
+    )
+    company = make_transport_company(
+        name="شرکت حمل‌ونقل آزمون",
+        english_name="transport-inquiry-test",
+        organization=organization,
+        is_active=True,
+    )
+    client.force_login(applicant)
+
+    created = create(client, "transport_company", company.slug)
+    assert created.status_code == 201, created.content
+    inquiry = ProductInquiry.objects.get()
+    assert inquiry.transport_company == company
+    assert inquiry.listing_id is None and inquiry.trade_opportunity_id is None
+    assert created.json()["target_url"] == f"/transportation/companies/{company.slug}"
+    assert client.get(f"{URL}/submitted", {"target_type": "transport_company"}).json()["count"] == 1
+
+    client.force_login(owner)
+    session = client.session
+    session["karfansa_business_identity"] = {
+        "kind": "organization",
+        "id": str(organization.pk),
+    }
+    session.save()
+    received = client.get(f"{URL}/received", {"target_type": "transport_company"}).json()
+    assert received["count"] == 1
+    assert received["results"][0]["target_title"] == company.name
+
+    client.force_login(applicant)
+    assert client.get(f"{URL}/contact/transport_company/{company.slug}").status_code == 200
+
+
+def test_transport_inquiry_requires_public_company_link_and_blocks_self_request(
+    client: Client,
+) -> None:
+    cache.clear()
+    owner, applicant = user(103), user(104)
+    legacy_company = make_transport_company(english_name="legacy-transport-inquiry")
+    client.force_login(applicant)
+    assert create(client, "transport_company", legacy_company.slug).status_code == 404
+
+    organization = make_organization(verification_status=VerificationStatus.VERIFIED)
+    OrganizationMember.objects.create(
+        organization=organization,
+        user=owner,
+        role=MemberRole.OWNER,
+        status=MembershipStatus.ACTIVE,
+    )
+    company = make_transport_company(
+        english_name="owned-transport-inquiry",
+        organization=organization,
+        is_active=True,
+    )
+    client.force_login(owner)
+    assert create(client, "transport_company", company.slug).status_code == 403
 
 
 def test_owner_status_messages_notifications_and_applicant_followup(client: Client) -> None:

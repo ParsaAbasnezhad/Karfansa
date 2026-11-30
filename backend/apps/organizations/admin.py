@@ -1,7 +1,10 @@
+from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.helpers import ActionForm
 from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html
 
 from apps.core.admin import (
@@ -12,15 +15,21 @@ from apps.core.admin import (
     status_badge,
 )
 
+from .audit import audit
 from .business import staff_decide_organization
 from .models import (
     BusinessAuditLog,
+    DocumentReviewStatus,
     Industry,
     Organization,
     OrganizationMember,
     Product,
     VerificationDocument,
 )
+
+
+class DocumentDecisionForm(ActionForm):
+    rejection_reason = forms.CharField(required=False, max_length=500, label="دلیل رد مدرک")
 
 
 @admin.register(Industry)
@@ -222,6 +231,8 @@ class OrganizationMemberAdmin(KarfansaModelAdmin):  # type: ignore[type-arg]
 
 @admin.register(VerificationDocument)
 class VerificationDocumentAdmin(KarfansaModelAdmin):  # type: ignore[type-arg]
+    action_form = DocumentDecisionForm
+    actions = ("approve_documents", "reject_documents")
     list_display = ("document_type", "object_id", "review_status", "uploaded_by", "created_at")
     list_filter = ("document_type", "review_status")
     search_fields = ("object_id", "uploaded_by__email")
@@ -240,6 +251,32 @@ class VerificationDocumentAdmin(KarfansaModelAdmin):  # type: ignore[type-arg]
     fields = readonly_fields
     list_select_related = ("content_type", "uploaded_by", "reviewer")
     date_hierarchy = "created_at"
+
+    def _decide(self, request, queryset, status, reason=""):
+        if not request.user.has_perm("organizations.moderate_organization"):
+            self.message_user(request, "مجوز بررسی مدارک را ندارید.", level=messages.ERROR)
+            return
+        count = queryset.update(
+            review_status=status,
+            rejection_reason=reason if status == DocumentReviewStatus.REJECTED else "",
+            reviewer=request.user,
+            reviewed_at=timezone.now(),
+        )
+        for document in queryset:
+            audit(request.user, "document.review", document, status=status, reason=reason)
+        self.message_user(request, f"{count} مدرک بررسی شد.")
+
+    @admin.action(description="تأیید مدارک انتخاب‌شده")
+    def approve_documents(self, request, queryset):
+        self._decide(request, queryset, DocumentReviewStatus.APPROVED)
+
+    @admin.action(description="رد مدارک انتخاب‌شده")
+    def reject_documents(self, request, queryset):
+        reason = request.POST.get("rejection_reason", "").strip()
+        if not reason:
+            self.message_user(request, "دلیل رد مدرک الزامی است.", level=messages.ERROR)
+            return
+        self._decide(request, queryset, DocumentReviewStatus.REJECTED, reason)
 
     def has_add_permission(self, request) -> bool:  # type: ignore[no-untyped-def]
         return False
@@ -266,6 +303,7 @@ class VerificationDocumentAdmin(KarfansaModelAdmin):  # type: ignore[type-arg]
         document = self.get_object(request, object_id)
         if document is None:
             raise Http404
+        audit(request.user, "document.download", document)
         return FileResponse(
             document.file.open("rb"),
             as_attachment=True,

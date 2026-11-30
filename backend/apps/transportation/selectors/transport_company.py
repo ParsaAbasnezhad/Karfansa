@@ -5,7 +5,6 @@ from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, QuerySet, 
 from django.db.models.functions import Replace
 from django.shortcuts import get_object_or_404
 
-from apps.core.verification import VerificationStatus
 from apps.geography.models import Province
 from apps.transportation.models import (
     ImageReviewStatus,
@@ -18,12 +17,12 @@ from apps.transportation.models import (
 
 def _public() -> QuerySet[TransportCompany]:
     return (
-        TransportCompany.objects.filter(is_active=True)
+        TransportCompany.objects.filter(is_active=True, is_verified=True)
         .filter(
             Q(organization__isnull=True)
             | Q(
                 organization__is_active=True,
-                organization__verification_status=VerificationStatus.VERIFIED,
+                organization__verification_status__in=["verified", "pending_review", "rejected"],
             )
         )
         .select_related("province", "city")
@@ -142,6 +141,37 @@ def list_public_transport_companies(
     return queryset.order_by("name", "id")
 
 
+def list_homepage_transport_companies(
+    *, transport_type: str | None = None
+) -> QuerySet[TransportCompany]:
+    """A small directory slice with the same publication rules as detail pages."""
+    queryset = _public().only(
+        "id",
+        "slug",
+        "name",
+        "logo",
+        "cover_image",
+        "description",
+        "is_verified",
+        "tracking_available",
+        "insurance_available",
+        "customs_services",
+        "province__slug",
+        "province__name_fa",
+        "city__id",
+        "city__name_fa",
+    )
+    if transport_type:
+        queryset = queryset.filter(transport_types__code=transport_type)
+    return queryset.order_by("name", "id")[:8]
+
+
+def homepage_transport_company_counts() -> dict[str, int]:
+    counts = {"all": _public().count()}
+    counts.update(dict(list_transport_modes().values_list("code", "company_count")))
+    return counts
+
+
 def get_public_transport_company(slug: str) -> TransportCompany:
     return get_object_or_404(
         _public()
@@ -168,11 +198,16 @@ def list_transport_modes() -> QuerySet[TransportMode]:
         company_count=Count(
             "companies",
             filter=Q(companies__is_active=True)
+            & Q(companies__is_verified=True)
             & (
                 Q(companies__organization__isnull=True)
                 | Q(
                     companies__organization__is_active=True,
-                    companies__organization__verification_status=VerificationStatus.VERIFIED,
+                    companies__organization__verification_status__in=[
+                        "verified",
+                        "pending_review",
+                        "rejected",
+                    ],
                 )
             ),
             distinct=True,

@@ -93,6 +93,13 @@ def _lock_company(company: TransportCompany) -> TransportCompany:
     return TransportCompany.objects.select_for_update().get(pk=company.pk)
 
 
+def _ensure_editable(company: TransportCompany) -> None:
+    if company.registration_status == "pending_review":
+        raise ApiError(
+            "درخواست در حال بررسی است و تا اعلام نتیجه قابل ویرایش نیست.", status_code=409
+        )
+
+
 def _alt_text(value: str) -> str:
     result = " ".join(value.split())
     if len(result) > 160:
@@ -132,6 +139,7 @@ def add_image(
     try:
         with transaction.atomic():
             company = _lock_company(company)
+            _ensure_editable(company)
             rows = list(company.gallery_images.only("sort_order"))
             if len(rows) >= MAX_IMAGES:
                 raise ApiError("حداکثر سه تصویر برای این شرکت مجاز است.", status_code=409)
@@ -167,7 +175,8 @@ def replace_image(
     new_name = ""
     try:
         with transaction.atomic():
-            _lock_company(image.company)
+            company = _lock_company(image.company)
+            _ensure_editable(company)
             row = TransportCompanyImage.objects.select_for_update().get(pk=image.pk)
             old_name = row.image.name
             if alt_text is not None:
@@ -196,7 +205,8 @@ def update_alt_text(
     on_mutation: Callable[[TransportCompanyImage], None] | None = None,
 ) -> TransportCompanyImage:
     with transaction.atomic():
-        _lock_company(image.company)
+        company = _lock_company(image.company)
+        _ensure_editable(company)
         row = TransportCompanyImage.objects.select_for_update().get(pk=image.pk)
         row.alt_text = _alt_text(alt_text)
         row.save(update_fields=["alt_text", "updated_at"])
@@ -214,6 +224,7 @@ def reorder_images(
 ) -> list[TransportCompanyImage]:
     with transaction.atomic():
         company = _lock_company(company)
+        _ensure_editable(company)
         rows = list(company.gallery_images.select_for_update())
         if len(image_ids) != len(rows) or set(image_ids) != {row.pk for row in rows}:
             raise ApiError("ترتیب تصاویر معتبر نیست.")
@@ -234,7 +245,8 @@ def delete_image(
     on_mutation: Callable[[TransportCompanyImage], None] | None = None,
 ) -> None:
     with transaction.atomic():
-        _lock_company(image.company)
+        company = _lock_company(image.company)
+        _ensure_editable(company)
         row = TransportCompanyImage.objects.select_for_update().get(pk=image.pk)
         old_name = row.image.name
         company = row.company

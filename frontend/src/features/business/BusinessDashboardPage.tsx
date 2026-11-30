@@ -59,7 +59,7 @@ type Dashboard = {
 type Member = { id: string; display_name: string; role: string; status: string }
 type Profile = Record<string, string | number | boolean | null>
 type Section =
-  'overview' | 'profile' | 'listings' | 'inquiries' | 'trade' | 'members' | 'verification' | 'fleet'
+  'overview' | 'profile' | 'listings' | 'inquiries' | 'trade' | 'members' | 'verification' | 'fleet' | 'transportation'
 type NavItem = { id: Section; label: string; icon: BusinessIconName }
 
 const memberRoles: Record<string, string> = {
@@ -169,6 +169,7 @@ export function BusinessDashboardPage() {
     'members',
     'verification',
     'fleet',
+    'transportation',
   ].includes(sectionValue ?? '')
     ? (sectionValue as Section)
     : 'overview'
@@ -197,6 +198,24 @@ export function BusinessDashboardPage() {
     enabled: Boolean(user && identities.isSuccess),
   })
   const data = dashboard.data
+  const transportCompletion = useQuery({
+    queryKey: ['business', 'transport-completion', identityKey],
+    queryFn: ({ signal }) =>
+      apiGet<{ percentage: number; missing: string[]; can_submit: boolean }>(
+        '/v1/transport-companies/my-profile/completion/', undefined, signal,
+      ).catch(() => null),
+    enabled: Boolean(data?.kind === 'organization' && data.transportation_company_id),
+    retry: false,
+  })
+  const transportProfile = useQuery({
+    queryKey: ['business', 'transport-profile', identityKey],
+    queryFn: ({ signal }) =>
+      apiGet<{ status: string; slug: string; rejection_reason: string }>(
+        '/v1/transport-companies/my-profile/', undefined, signal,
+      ).catch(() => null),
+    enabled: Boolean(data?.kind === 'organization' && data.transportation_company_id),
+    retry: false,
+  })
   const hasIdentity = Boolean(
     data?.kind && active && data.kind === active.kind && data.id === active.id,
   )
@@ -273,6 +292,9 @@ export function BusinessDashboardPage() {
     { id: 'profile', label: 'پروفایل کسب‌وکار', icon: 'building' },
     ...(canManageFleet
       ? [{ id: 'fleet', label: 'تصاویر ناوگان و تجهیزات', icon: 'package' } as NavItem]
+      : []),
+    ...(data?.kind === 'organization'
+      ? [{ id: 'transportation', label: 'حمل‌ونقل', icon: 'briefcase' } as NavItem]
       : []),
     { id: 'verification', label: 'تأیید و مدارک', icon: 'shield' },
     ...(data?.can_manage_members
@@ -385,6 +407,8 @@ export function BusinessDashboardPage() {
       ? 'پروفایل کسب‌وکار'
       : section === 'fleet'
         ? 'مدیریت تصاویر ناوگان و تجهیزات'
+        : section === 'transportation'
+          ? 'مدیریت حمل‌ونقل'
         : section === 'verification'
           ? 'تأیید و مدارک'
           : 'مرکز مدیریت کسب‌وکار'
@@ -393,6 +417,8 @@ export function BusinessDashboardPage() {
       ? `اطلاعات و تصویر ${data.label || 'هویت فعال'} را مدیریت کنید.`
       : section === 'fleet'
         ? `تصاویر واقعی ناوگان و تجهیزات ${data.label || 'شرکت'} را مدیریت کنید.`
+        : section === 'transportation'
+          ? `پروفایل حمل‌ونقل ${data.label || 'شرکت'} را تکمیل و پیگیری کنید.`
         : section === 'verification'
           ? `وضعیت بررسی و مدارک ${data.label || 'هویت فعال'} را دنبال کنید.`
           : `فعالیت‌ها، فرصت‌ها و عملکرد ${data.label || 'کسب‌وکار'} را دنبال کنید.`
@@ -484,6 +510,9 @@ export function BusinessDashboardPage() {
             <AppLink className="bos-primary" href="/join">
               ایجاد هویت <BusinessIcon name="arrow-left" />
             </AppLink>
+            <Link className="bos-inline-action" to="/business/transportation/register">
+              ثبت شرکت حمل‌ونقل
+            </Link>
           </section>
         ) : (
           <>
@@ -564,6 +593,11 @@ export function BusinessDashboardPage() {
                     {data.can_edit_profile && (
                       <button type="button" onClick={() => setSection('profile')}>
                         <BusinessIcon name="edit" /> ویرایش پروفایل
+                      </button>
+                    )}
+                    {data.kind === 'organization' && (
+                      <button type="button" onClick={() => setSection('transportation')}>
+                        <BusinessIcon name="briefcase" /> مدیریت حمل‌ونقل
                       </button>
                     )}
                     <button type="button" onClick={() => setSection('inquiries')}>
@@ -656,6 +690,38 @@ export function BusinessDashboardPage() {
                       </Link>
                     )}
                   </section>
+                  {data.kind === 'organization' && (
+                    <section className="bos-panel bos-transport-overview">
+                      <PanelHeading eyebrow="فعالیت تخصصی" title="پروفایل حمل‌ونقل" />
+                      {data.transportation_company_id ? (
+                        <>
+                          <div className="bos-profile-state">
+                            <div className="bos-profile-score">
+                              <strong>{transportCompletion.data ? `${formatNumber(transportCompletion.data.percentage)}٪` : '—'}</strong>
+                              <span>تکمیل پرونده حمل‌ونقل</span>
+                            </div>
+                            <span>{statusLabels[transportProfile.data?.status || ''] || 'در حال دریافت وضعیت'}</span>
+                          </div>
+                          {transportCompletion.data?.missing.length ? (
+                            <ul className="bos-checklist">
+                              {transportCompletion.data.missing.slice(0, 4).map((item) => (
+                                <li key={item}><BusinessIcon name="clock" /> {item}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          {transportProfile.data?.rejection_reason && <p className="bos-error">{transportProfile.data.rejection_reason}</p>}
+                          {transportProfile.data?.status === 'approved' && transportProfile.data.slug && (
+                            <Link className="bos-inline-action" to={`/transportation/companies/${encodeURIComponent(transportProfile.data.slug)}`}>
+                              پیش‌نمایش پروفایل عمومی <BusinessIcon name="arrow-up-left" />
+                            </Link>
+                          )}
+                        </>
+                      ) : <p className="bos-muted">برای این شرکت هنوز پرونده حمل‌ونقل ثبت نشده است.</p>}
+                      <Link className="bos-inline-action" to="/business/transportation/register">
+                        {data.transportation_company_id ? 'تکمیل و مدیریت پرونده' : 'شروع ثبت حمل‌ونقل'} <BusinessIcon name="arrow-left" />
+                      </Link>
+                    </section>
+                  )}
                   <ListingsPanel
                     listings={allListings}
                     loading={listings.isLoading}
@@ -751,6 +817,27 @@ export function BusinessDashboardPage() {
                 key={identityKey}
                 companyId={data.transportation_company_id}
               />
+            )}
+            {section === 'transportation' && data.kind === 'organization' && (
+              <section className="bos-panel bos-transport-workspace">
+                <PanelHeading eyebrow="پروفایل تخصصی" title="مدیریت شرکت حمل‌ونقل" />
+                <p className="bos-muted">اطلاعات حقوقی، خدمات، محدوده فعالیت، رسانه‌ها و مدارک این شرکت را در همین فضای مدیریت تکمیل کنید.</p>
+                {data.transportation_company_id && (
+                  <div className="bos-profile-state">
+                    <div className="bos-profile-score"><strong>{transportCompletion.data ? `${formatNumber(transportCompletion.data.percentage)}٪` : '—'}</strong><span>تکمیل پرونده</span></div>
+                    <span>{statusLabels[transportProfile.data?.status || ''] || 'در حال دریافت وضعیت'}</span>
+                  </div>
+                )}
+                <div className="bos-transport-links">
+                  {[
+                    ['اطلاعات شرکت', 1], ['اطلاعات حقوقی', 1], ['خدمات حمل‌ونقل', 4],
+                    ['مدیریت ناوگان', 4], ['محدوده فعالیت', 4], ['گالری تصاویر', 5],
+                    ['اطلاعات تماس', 3], ['مدارک و احراز هویت', 6], ['تنظیمات', 7],
+                  ].map(([label, step]) => <Link key={label} to={`/business/transportation/register?step=${step}`}><BusinessIcon name="arrow-left" />{label}</Link>)}
+                  <button type="button" onClick={() => setSection('inquiries')}><BusinessIcon name="inbox" /> درخواست‌های همکاری</button>
+                  {data.can_manage_members && <button type="button" onClick={() => setSection('members')}><BusinessIcon name="users" /> اعضای شرکت</button>}
+                </div>
+              </section>
             )}
             {section === 'verification' && (
               <div className="bos-detail-grid bos-focused-detail">

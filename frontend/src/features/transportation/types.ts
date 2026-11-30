@@ -16,18 +16,20 @@ export type TransportCompanyCard = {
   id: string
   slug: string
   name: string
-  english_name: string
+  english_name?: string
   logo: string | null
   cover_image: string | null
   description: string
   province: TransportPlace | null
   city: TransportPlace | null
-  transport_types: TransportMode[]
-  tracking_available: boolean
-  insurance_available: boolean
-  customs_services: boolean
+  transport_types: Array<
+    Pick<TransportMode, 'code' | 'name_fa'> & Partial<Pick<TransportMode, 'name_en'>>
+  >
+  tracking_available: boolean | null
+  insurance_available: boolean | null
+  customs_services: boolean | null
   is_verified: boolean
-  fleet_capacity: string
+  fleet_capacity?: string
 }
 
 export type TransportCompanyImage = {
@@ -38,6 +40,7 @@ export type TransportCompanyImage = {
 }
 
 export type TransportCompanyDetail = TransportCompanyCard & {
+  inquiry_available?: boolean
   gallery_images?: TransportCompanyImage[]
   vehicle_types: Array<{ slug: string; name_fa: string; name_en: string }>
   service_provinces: Array<{ slug: string; name_fa: string }>

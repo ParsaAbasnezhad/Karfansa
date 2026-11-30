@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from django.utils.text import Truncator
 from ninja import Schema
 from pydantic import Field
 
@@ -70,9 +71,9 @@ class TransportCompanyListOut(Schema):
     transport_types: list[TransportModeOut]
     description: str
     cover_image: str | None
-    tracking_available: bool
-    insurance_available: bool
-    customs_services: bool
+    tracking_available: bool | None
+    insurance_available: bool | None
+    customs_services: bool | None
     is_verified: bool
     fleet_capacity: str
 
@@ -85,7 +86,46 @@ class TransportCompanyListOut(Schema):
         return obj.logo.url if obj.logo else None
 
 
+class HomepageTransportModeOut(Schema):
+    code: str
+    name_fa: str
+
+
+class HomepageTransportCompanyOut(Schema):
+    id: UUID
+    slug: str
+    name: str
+    logo: str | None
+    cover_image: str | None
+    province: ProvinceRef | None
+    city: CityRef | None
+    description: str
+    is_verified: bool
+    transport_types: list[HomepageTransportModeOut]
+    tracking_available: bool | None
+    insurance_available: bool | None
+    customs_services: bool | None
+
+    @staticmethod
+    def resolve_logo(obj: TransportCompany) -> str | None:
+        return obj.logo.url if obj.logo else None
+
+    @staticmethod
+    def resolve_cover_image(obj: TransportCompany) -> str | None:
+        return obj.cover_image.url if obj.cover_image else None
+
+    @staticmethod
+    def resolve_description(obj: TransportCompany) -> str:
+        return Truncator(obj.description.strip()).chars(180)
+
+
+class HomepageTransportCompaniesOut(Schema):
+    items: list[HomepageTransportCompanyOut]
+    counts: dict[str, int]
+
+
 class TransportCompanyDetailOut(TransportCompanyListOut):
+    inquiry_available: bool
     gallery_images: list[TransportCompanyImageOut]
     vehicle_types: list[VehicleTypeOut]
     service_provinces: list[ProvinceOut]
@@ -99,6 +139,10 @@ class TransportCompanyDetailOut(TransportCompanyListOut):
     whatsapp: str
     telegram: str
     instagram: str
+
+    @staticmethod
+    def resolve_inquiry_available(obj: TransportCompany) -> bool:
+        return obj.organization_id is not None
 
     @staticmethod
     def resolve_gallery_images(obj: TransportCompany) -> list[dict[str, object]]:

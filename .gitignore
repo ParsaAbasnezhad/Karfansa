@@ -25,3 +25,9 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# Temporary test artifacts
+.tmp*
+playwright-report/
+test-results/
+blob-report/

@@ -13,6 +13,8 @@ class DocumentType(models.TextChoices):
     TAX = "tax", "مدرک مالیاتی"
     REPRESENTATIVE = "representative", "معرفی‌نامه نماینده"
     IDENTITY = "identity", "مدرک هویتی"
+    TRANSPORT_LICENSE = "transport_license", "مجوز فعالیت حمل‌ونقل"
+    OWNERSHIP_PROOF = "ownership_proof", "مدرک مالکیت یا نمایندگی قانونی"
     OTHER = "other", "سایر"
 
 

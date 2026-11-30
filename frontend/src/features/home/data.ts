@@ -1,18 +1,24 @@
 // Home page data layer: option lists for the tabs and the React Query hooks for every API call.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { apiGet } from '@/lib/api-client'
+import type { TransportCompanyCard } from '@/features/transportation/types'
 import type {
   AnalysisKind,
   AnalysisResponse,
   Analyst,
-  CountedListResponse,
   HomeSlide,
   ListResponse,
   Report,
-  TransportCompany,
   TransportFilter,
   TransportType,
 } from '@/lib/types'
+
+export type HomeTransportCompany = TransportCompanyCard
+
+export interface HomeTransportResponse {
+  items: HomeTransportCompany[]
+  counts: Record<string, number>
+}
 
 export interface TransportTypeInfo {
   label: string
@@ -57,11 +63,11 @@ export const useSlides = () =>
 
 export const useTransportCompanies = (type: TransportFilter) =>
   useQuery({
-    queryKey: ['transport-companies', type],
+    queryKey: ['home', 'transport-companies', type],
     queryFn: ({ signal }) =>
-      apiGet<CountedListResponse<TransportCompany>>(
-        '/transport-companies/',
-        { type, limit: 6 },
+      apiGet<HomeTransportResponse>(
+        '/v1/transport-companies/homepage/',
+        { transport_type: type === 'all' ? undefined : type === 'log' ? 'warehouse' : type },
         signal,
       ),
     placeholderData: keepPreviousData,

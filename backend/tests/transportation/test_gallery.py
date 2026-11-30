@@ -13,6 +13,7 @@ from apps.accounts.models import User
 from apps.core.errors import ApiError
 from apps.core.verification import VerificationStatus
 from apps.organizations.models import MemberRole, MembershipStatus, OrganizationMember
+from apps.transportation.admin import TransportCompanyImageAdminForm
 from apps.transportation.models import (
     ImageReviewStatus,
     TransportCompanyImage,
@@ -60,13 +61,19 @@ def owner_client(company) -> tuple[Client, User]:
 
 def linked_company():
     org = make_organization(verification_status=VerificationStatus.VERIFIED)
-    return make_transport_company(organization=org)
+    return make_transport_company(
+        organization=org, is_verified=True, registration_status="approved"
+    )
 
 
 def test_search_normalizes_persian_and_searches_location_description_and_mode(client: Client):
     road = TransportMode.objects.get(code="road")
     company = make_transport_company(
-        name="شركت باربری كیش", description="خدمات حمل و نقل", province=province("tehran")
+        name="شركت باربری كیش",
+        description="خدمات حمل و نقل",
+        province=province("tehran"),
+        is_verified=True,
+        registration_status="approved",
     )
     company.transport_types.add(road)
     for query in ("شرکت", "كیش", "حمل", "تهران", road.name_fa):
@@ -76,8 +83,8 @@ def test_search_normalizes_persian_and_searches_location_description_and_mode(cl
 
 
 def test_search_pagination_and_linked_publication_policy(client: Client):
-    make_transport_company(name="الف")
-    make_transport_company(name="ب")
+    make_transport_company(name="الف", is_verified=True, registration_status="approved")
+    make_transport_company(name="ب", is_verified=True, registration_status="approved")
     hidden = linked_company()
     hidden.organization.verification_status = VerificationStatus.SUSPENDED
     hidden.organization.save(update_fields=["verification_status"])
@@ -166,6 +173,23 @@ def test_disguised_format_and_extreme_dimension_are_rejected(private_storage):
     Image.new("RGB", (gallery.MAX_SOURCE_DIMENSION + 1, 1)).save(wide, "PNG")
     with pytest.raises(ApiError):
         gallery.prepare_image(SimpleUploadedFile("wide.png", wide.getvalue()))
+
+
+def test_admin_gallery_upload_uses_validated_webp_image(private_storage):
+    company = make_transport_company()
+    form = TransportCompanyImageAdminForm(
+        data={"company": str(company.pk), "sort_order": 0, "review_status": "pending"},
+        files={"image": make_upload()},
+    )
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["image"].name == "gallery.webp"
+
+    invalid = TransportCompanyImageAdminForm(
+        data={"company": str(company.pk), "sort_order": 0, "review_status": "pending"},
+        files={"image": SimpleUploadedFile("bad.png", b"not an image")},
+    )
+    assert not invalid.is_valid()
+    assert "image" in invalid.errors
 
 
 def test_failed_audit_rolls_back_upload_and_removes_private_file(private_storage, tmp_path):

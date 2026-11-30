@@ -386,9 +386,20 @@ class ProductSpecificationAdmin(KarfansaModelAdmin):  # type: ignore[type-arg]
 
 @admin.register(ProductInquiry)
 class ProductInquiryAdmin(KarfansaModelAdmin):  # type: ignore[type-arg]
-    list_display = ("listing", "buyer", "status", "quantity", "created_at")
+    list_display = ("inquiry_target", "buyer", "status", "quantity", "created_at")
     list_filter = ("status", "created_at")
-    search_fields = ("listing__title", "buyer__email", "buyer__phone", "message")
-    autocomplete_fields = ("listing", "buyer")
-    list_select_related = ("listing", "buyer")
+    search_fields = (
+        "listing__title",
+        "trade_opportunity__title",
+        "transport_company__name",
+        "buyer__email",
+        "buyer__phone",
+        "message",
+    )
+    autocomplete_fields = ("listing", "trade_opportunity", "transport_company", "buyer")
+    list_select_related = ("listing", "trade_opportunity", "transport_company", "buyer")
     list_per_page = 30
+
+    @admin.display(description="هدف درخواست")
+    def inquiry_target(self, obj: ProductInquiry) -> str:
+        return str(obj.trade_opportunity or obj.transport_company or obj.listing)

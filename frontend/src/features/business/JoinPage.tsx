@@ -223,11 +223,19 @@ export function JoinPage() {
         <div className="biz-choice">
           <button type="button" className="biz-choice-card" onClick={() => setStep('company')}>
             <strong>ثبت شرکت</strong>
-            <span>برای شخص حقوقی، تولیدکننده، بازرگان، حمل‌ونقل و سازمان خدماتی.</span>
+            <span>برای شرکت‌های بازرگانی، تولیدی و سایر فعالیت‌های حقوقی.</span>
+          </button>
+          <button type="button" className="biz-choice-card" onClick={() => navigate('/business/transportation/register')}>
+            <strong>شرکت حمل‌ونقل و لجستیک</strong>
+            <span>ثبت مرحله‌ای شرکت، خدمات، ناوگان و مدارک در داشبورد کسب‌وکار.</span>
           </button>
           <button type="button" className="biz-choice-card" onClick={() => setStep('individual')}>
             <strong>فعالیت فردی</strong>
             <span>برای فروشنده مستقل، کشاورز، صنعتگر و متخصص؛ بدون نیاز به ثبت شرکت.</span>
+          </button>
+          <button type="button" className="biz-choice-card" onClick={() => navigate('/account')}>
+            <strong>فعلاً فقط حساب شخصی</strong>
+            <span>بعداً از داشبورد، کسب‌وکار خود را ثبت کنید.</span>
           </button>
         </div>
       )}

@@ -161,6 +161,9 @@ function OpportunityCard({
             <span>منبع: {item.source}</span>
           ) : null}
         </div>
+        <Link className="trade-detail-button" to={`/trade/${encodeURIComponent(item.slug)}/`}>
+          مشاهده جزئیات فرصت
+        </Link>
       </footer>
     </article>
   )
@@ -397,6 +400,7 @@ export function TradeOpportunitiesPage() {
   const auth = useAuth()
   const queryClient = useQueryClient()
   const [filters, setFilters] = useState(initialFilters)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [submissionError, setSubmissionError] = useState('')
@@ -501,16 +505,39 @@ export function TradeOpportunitiesPage() {
       />
 
       <div className="trade-discovery-layout">
-        <section className="trade-filter-panel" aria-label="فیلتر و جستجوی فرصت‌ها">
+        <button
+          type="button"
+          className="trade-filter-toggle"
+          aria-expanded={mobileFiltersOpen}
+          aria-controls="trade-filter-panel"
+          onClick={() => setMobileFiltersOpen((open) => !open)}
+        >
+          فیلترها
+        </button>
+        <section
+          id="trade-filter-panel"
+          className={`trade-filter-panel${mobileFiltersOpen ? ' is-open' : ''}`}
+          aria-label="فیلتر و جستجوی فرصت‌ها"
+        >
           <div className="trade-filter-heading">
-            <strong>فرصت مناسب کسب‌وکارتان را پیدا کنید</strong>
-            <span>فقط فرصت‌های فعال و تأییدشده نمایش داده می‌شوند.</span>
+            <div>
+              <strong>فرصت مناسب کسب‌وکارتان را پیدا کنید</strong>
+              <span>فقط فرصت‌های فعال و تأییدشده نمایش داده می‌شوند.</span>
+            </div>
+            <button
+              type="button"
+              className="trade-filter-close"
+              onClick={() => setMobileFiltersOpen(false)}
+            >
+              بستن فیلترها
+            </button>
           </div>
           <form
             className="trade-filters"
             onSubmit={(event) => {
               event.preventDefault()
               updateFilter('q', searchInput.trim())
+              setMobileFiltersOpen(false)
             }}
           >
             <label className="trade-search">

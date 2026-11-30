@@ -13,6 +13,7 @@ from apps.organizations.business import staff_decide_organization
 from apps.organizations.models import MemberRole, MembershipStatus, OrganizationMember
 from apps.services.models import ProductListing, SellerProfile, ServiceCategory
 from tests.factories import province
+from tests.organizations.test_document_validation import minimal_pdf
 
 pytestmark = pytest.mark.django_db
 
@@ -174,7 +175,7 @@ def test_membership_roles_and_last_owner(client: Client) -> None:
     tehran = province("tehran")
     company = client.post(
         "/api/v1/business/organizations",
-        data={"name": "شرکت نقش‌ها", "province_id": tehran.pk, "phone": "02111111111"},
+        data={"name": "شرکت نقش‌ها", "province_id": tehran.pk, "phone": "02111111111"},  # noqa: RUF001
         content_type="application/json",
     )
     company_id = company.json()["id"]
@@ -335,12 +336,14 @@ def test_private_document_rejects_unsafe_files(client: Client) -> None:
             "kind": "individual",
             "identity_id": identity_id,
             "document_type": "identity",
-            "upload": SimpleUploadedFile("card.pdf", b"%PDF-1.4", content_type="application/pdf"),
+            "upload": SimpleUploadedFile("card.pdf", minimal_pdf(), content_type="application/pdf"),
         },
     )
     assert accepted.status_code == 201, accepted.content
     downloaded = client.get(f"/api/v1/business/documents/{accepted.json()['id']}/file")
     assert downloaded.status_code == 200
+    assert downloaded["Cache-Control"] == "private, no-store"
+    assert downloaded["X-Content-Type-Options"] == "nosniff"
     outsider = Client()
     outsider.force_login(user("docs-other@example.com", "09121110003"))
     hidden = outsider.get(f"/api/v1/business/documents/{accepted.json()['id']}/file")

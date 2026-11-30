@@ -160,9 +160,7 @@ def individual_profile(request: HttpRequest) -> IndividualOut:
     from apps.core.errors import ApiError
 
     user = require_user(request)
-    profile = (
-        SellerProfile.objects.select_related("province", "city").filter(user=user).first()
-    )
+    profile = SellerProfile.objects.select_related("province", "city").filter(user=user).first()
     if profile is None:
         raise ApiError("پروفایل فردی پیدا نشد.", status_code=404)
     return _individual_out(profile)
@@ -310,7 +308,11 @@ def download_document(request: HttpRequest, document_id: int) -> FileResponse:
     user = require_user(request)
     document = business.document_for_user(user, document_id)
     filename = document.file.name.split("/")[-1]
-    return FileResponse(document.file.open("rb"), as_attachment=True, filename=filename)
+    audit(user, "document.download", document)
+    response = FileResponse(document.file.open("rb"), as_attachment=True, filename=filename)
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @router.get("/organizations/{organization_id}/members", response=list[MemberOut])

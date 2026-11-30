@@ -1,9 +1,13 @@
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 
-from apps.geography.models import Country
+from apps.accounts.models import User
+from apps.core.verification import VerificationStatus
+from apps.geography.models import City, Country
 from apps.transportation.models import TransportMode, VehicleType
 from tests.factories import make_organization, make_transport_company, province
 
@@ -165,3 +169,108 @@ def test_unknown_or_inactive_transport_company_is_404(client: Client) -> None:
     make_transport_company(name="x", english_name="hidden-carrier", is_active=False)
 
     assert client.get("/api/v1/transport-companies/hidden-carrier/").status_code == 404
+
+
+def test_homepage_companies_are_public_limited_and_compact(client: Client) -> None:
+    road = TransportMode.objects.get(code="road")
+    tehran = province("tehran")
+    city = City.objects.create(province=tehran, name_fa="Tehran", slug="tehran")
+    for index in range(10):
+        company = make_transport_company(
+            name=f"Carrier {index:02}",
+            description="A" * 300,
+            is_verified=index < 9,
+            province=tehran,
+            city=city,
+        )
+        company.transport_types.add(road)
+    make_transport_company(name="Inactive", is_active=False).transport_types.add(road)
+    draft_org = make_organization(verification_status=VerificationStatus.DRAFT)
+    make_transport_company(name="Draft linked", organization=draft_org).transport_types.add(road)
+    verified_org = make_organization(verification_status=VerificationStatus.VERIFIED)
+    make_transport_company(name="Verified linked", organization=verified_org).transport_types.add(
+        road
+    )
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get("/api/v1/transport-companies/homepage/?transport_type=road")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["items"]) == 8
+    assert body["counts"]["all"] == 10
+    assert body["counts"]["road"] == 10
+    assert all(len(item["description"]) <= 180 for item in body["items"])
+    assert body["items"][0]["is_verified"] is True
+    assert body["items"][0]["province"]["slug"] == "tehran"
+    assert body["items"][0]["city"]["name_fa"] == "Tehran"
+    assert all("national_id" not in item for item in body["items"])
+    assert all(
+        "company_count" not in mode for item in body["items"] for mode in item["transport_types"]
+    )
+    assert len(queries) <= 4
+
+
+def test_homepage_reflects_native_admin_company_edit(client: Client) -> None:
+    company = make_transport_company(name="Original", is_verified=True)
+    homepage = "/api/v1/transport-companies/homepage/"
+    assert client.get(homepage).json()["items"][0]["name"] == "Original"
+
+    admin_user = User.objects.create_user(
+        email="transport-admin@example.com",
+        phone="09120000998",
+        is_staff=True,
+        is_superuser=True,
+    )
+    client.force_login(admin_user)
+    change_url = reverse("admin:transportation_transportcompany_change", args=[company.pk])
+    response = client.post(
+        change_url,
+        {
+            "name": "Updated in admin",
+            "slug": company.slug,
+            "description": "Unreviewed admin edit",
+            "is_active": "on",
+            "is_verified": "on",
+            "gallery_images-TOTAL_FORMS": "0",
+            "gallery_images-INITIAL_FORMS": "0",
+            "gallery_images-MIN_NUM_FORMS": "0",
+            "gallery_images-MAX_NUM_FORMS": "1000",
+            "review_events-TOTAL_FORMS": "0",
+            "review_events-INITIAL_FORMS": "0",
+            "review_events-MIN_NUM_FORMS": "0",
+            "review_events-MAX_NUM_FORMS": "1000",
+            "_save": "Save",
+        },
+    )
+    assert response.status_code == 302
+    company.refresh_from_db()
+    assert company.name == "Original"
+    assert company.description == ""
+    card = client.get(homepage).json()["items"][0]
+    assert card["name"] == "Original"
+    assert card["is_verified"] is True
+
+    response = client.post(
+        change_url,
+        {
+            "name": "Updated in admin",
+            "slug": company.slug,
+            "description": "Unreviewed admin edit",
+            "is_verified": "on",
+            "gallery_images-TOTAL_FORMS": "0",
+            "gallery_images-INITIAL_FORMS": "0",
+            "gallery_images-MIN_NUM_FORMS": "0",
+            "gallery_images-MAX_NUM_FORMS": "1000",
+            "review_events-TOTAL_FORMS": "0",
+            "review_events-INITIAL_FORMS": "0",
+            "review_events-MIN_NUM_FORMS": "0",
+            "review_events-MAX_NUM_FORMS": "1000",
+            "_save": "Save",
+        },
+    )
+    assert response.status_code == 302
+    company.refresh_from_db()
+    assert company.name == "Original"
+    assert company.description == ""
+    assert client.get(homepage).json()["items"][0]["name"] == "Original"
