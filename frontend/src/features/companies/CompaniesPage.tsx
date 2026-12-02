@@ -145,7 +145,7 @@ export function CompaniesPage() {
             busy={query.isFetching && !query.isLoading}
             label={query.isLoading ? 'در حال بارگذاری شرکت‌ها…' : `${formatNumber(query.data?.count ?? 0)} شرکت`}
             action={
-              <Link className="dir-button is-soft" to="/join">
+              <Link className="dir-button is-soft" to="/business/company/register?step=1">
                 ثبت شرکت
               </Link>
             }
@@ -183,7 +183,7 @@ export function CompaniesPage() {
                     پاک کردن فیلترها
                   </button>
                 ) : (
-                  <Link className="dir-button" to="/join">
+                  <Link className="dir-button" to="/business/company/register?step=1">
                     ثبت شرکت
                   </Link>
                 )

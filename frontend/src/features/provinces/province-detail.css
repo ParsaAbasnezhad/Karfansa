@@ -936,10 +936,21 @@ html:has(.province-detail) {
 }
 
 .province-industry-advantage {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
   padding: 10px 14px;
   border-inline-start: 3px solid var(--p-amber);
   border-radius: 6px 12px 12px 6px;
   background: var(--p-amber-bg);
+}
+
+.province-industry-advantage svg {
+  grid-row: 1 / span 2;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--p-amber);
 }
 
 .province-industry-advantage strong,
@@ -1023,6 +1034,78 @@ html:has(.province-detail) {
   flex: none;
   color: var(--p-primary);
   font-weight: 800;
+}
+
+.province-industry-image.is-fallback {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  color: var(--p-primary);
+  background: var(--p-wash);
+}
+
+.province-industry-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--p-primary);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: gap 160ms ease;
+}
+
+.province-industry-cta:hover {
+  gap: 10px;
+}
+
+.province-industry-general {
+  color: var(--muted);
+}
+
+.province-advantages-board {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #edd9a8;
+  border-radius: 16px;
+  background: #fffdf6;
+}
+
+.province-advantages-board h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 850;
+  color: #7a5c1d;
+}
+
+.province-advantages-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.province-advantages-list li {
+  padding: 12px;
+  border: 1px solid #f0e2bd;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.province-advantages-list a {
+  color: #7a5c1d;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.province-advantages-list p {
+  margin: 6px 0 0;
+  color: #5e4d2b;
+  font-size: 13px;
+  line-height: 1.85;
 }
 
 /* ---------- Map image + cities ---------- */

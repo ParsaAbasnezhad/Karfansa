@@ -132,7 +132,7 @@ export function IndividualsPage() {
             busy={query.isFetching && !query.isLoading}
             label={query.isLoading ? 'در حال بارگذاری پروفایل‌ها…' : `${formatNumber(query.data?.count ?? 0)} پروفایل`}
             action={
-              <Link className="dir-button is-soft" to="/join">
+              <Link className="dir-button is-soft" to="/business/individual/register?step=1">
                 ثبت فعالیت فردی
               </Link>
             }
@@ -160,7 +160,7 @@ export function IndividualsPage() {
                     پاک کردن فیلترها
                   </button>
                 ) : (
-                  <Link className="dir-button" to="/join">
+                  <Link className="dir-button" to="/business/individual/register?step=1">
                     ثبت فعالیت فردی
                   </Link>
                 )

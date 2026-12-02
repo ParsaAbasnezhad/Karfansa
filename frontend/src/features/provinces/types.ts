@@ -19,6 +19,14 @@ export type ProvinceCity = {
   longitude: string | null
 }
 
+export type IndustryProduct = {
+  id: number
+  slug: string
+  name_fa: string
+  name_en: string
+  description: string
+}
+
 export type ProvinceIndustry = {
   id: number
   province_id: number
@@ -42,14 +50,45 @@ export type ProvinceIndustry = {
   source_url: string
   updated_year: number | null
   active_cities: ProvinceCity[]
-  products: Array<{
-    id: number
-    slug: string
-    name_fa: string
-    name_en: string
-    description: string
-  }>
+  products: IndustryProduct[]
   companies: Array<{ slug: string; name: string }>
+}
+
+export type IndustryProvinceSummary = {
+  province_slug: string
+  province_name_fa: string
+  activity_level: string
+  activity_level_display: string
+}
+
+export type IndustryProfile = {
+  id: number
+  slug: string
+  name_fa: string
+  name_en: string
+  category: string
+  category_display: string
+  description: string
+  image: string | null
+  products: IndustryProduct[]
+  provinces: IndustryProvinceSummary[]
+  province_count: number
+}
+
+export type IndustryProfilePage = {
+  items: IndustryProfile[]
+  count: number
+  limit: number
+  offset: number
+}
+
+export type IndustryProfileDetail = IndustryProfile & {
+  province_activities: ProvinceIndustry[]
+}
+
+export type IndustryCategoryOption = {
+  value: string
+  label: string
 }
 
 export type ProvinceStatistic = {
@@ -99,3 +138,5 @@ export type ProvinceDetail = ProvinceSummary & {
   industries: ProvinceIndustry[]
   statistics: ProvinceStatistic[]
 }
+
+export type ActivityLevel = 'low' | 'medium' | 'high' | 'strategic' | ''

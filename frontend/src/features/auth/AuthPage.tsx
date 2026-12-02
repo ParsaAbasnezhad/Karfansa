@@ -166,7 +166,7 @@ export function AuthPage() {
           </p>
           {step === 'details' && (
             <p className="auth-intro">
-              <AppLink href="/join">ثبت‌نام کسب‌وکار با شماره موبایل</AppLink>
+              <AppLink href="/business">پس از ورود، کسب‌وکار خود را ثبت کنید</AppLink>
             </p>
           )}
           {step === 'details' && (

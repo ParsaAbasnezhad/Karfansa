@@ -128,3 +128,40 @@ class ProvinceDetailOut(ProvinceOut):
     cities: list[CityOut]
     industries: list[ProvinceIndustryOut]
     statistics: list[ProvinceStatisticsOut]
+
+
+class IndustryCategoryOut(Schema):
+    value: str
+    label: str
+
+
+class IndustryProvinceSummaryOut(Schema):
+    province_slug: str
+    province_name_fa: str
+    activity_level: str
+    activity_level_display: str
+
+
+class IndustryProfileOut(Schema):
+    id: int
+    slug: str
+    name_fa: str
+    name_en: str
+    category: str
+    category_display: str
+    description: str
+    image: str | None
+    products: list[IndustryProductOut]
+    provinces: list[IndustryProvinceSummaryOut]
+    province_count: int
+
+
+class IndustryProfilePageOut(Schema):
+    items: list[IndustryProfileOut]
+    count: int
+    limit: int
+    offset: int
+
+
+class IndustryProfileDetailOut(IndustryProfileOut):
+    province_activities: list[ProvinceIndustryOut]

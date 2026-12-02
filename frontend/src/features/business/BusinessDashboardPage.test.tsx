@@ -140,7 +140,7 @@ describe('BusinessDashboardPage identity isolation', () => {
     })
   })
 
-  it('shows a setup action when the account has no business identity', async () => {
+  it('shows company and individual registration actions when no identity exists', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
     vi.stubGlobal(
       'fetch',
@@ -182,7 +182,17 @@ describe('BusinessDashboardPage identity isolation', () => {
 
     renderWithProviders(<BusinessDashboardPage />, { route: '/business' })
     expect(await screen.findByText('هنوز هویتی ثبت نشده')).toBeVisible()
-    expect(screen.getByRole('link', { name: 'ایجاد هویت' })).toHaveAttribute('href', '/join')
+    const registrationLinks = screen.getAllByRole('link')
+    expect(
+      registrationLinks.some(
+        (link) => link.getAttribute('href') === '/business/company/register?step=1',
+      ),
+    ).toBe(true)
+    expect(
+      registrationLinks.some(
+        (link) => link.getAttribute('href') === '/business/individual/register?step=1',
+      ),
+    ).toBe(true)
     expect(screen.queryByText('محصولات فعال')).not.toBeInTheDocument()
   })
 

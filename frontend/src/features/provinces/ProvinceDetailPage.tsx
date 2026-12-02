@@ -4,9 +4,17 @@ import { apiGet } from '@/lib/api-client'
 import { formatNumber } from '@/lib/format'
 import { useQuery } from '@tanstack/react-query'
 import { EconomicStatistics } from './EconomicStatistics'
+import { IndustryAdvantageIcon } from './IndustryArt'
+import {
+  ActivityLevelBadge,
+  IndustryImage,
+  capacityLabel,
+  hasText,
+} from './industry-shared'
 import type { ProvinceDetail } from './types'
 import './provinces.css'
 import './province-detail.css'
+import './industries.css'
 
 const ProvinceShape = lazy(() =>
   import('./ProvinceShape').then((module) => ({ default: module.ProvinceShape })),
@@ -323,7 +331,7 @@ export function ProvinceDetailPage() {
       <section className="province-industries" id="province-industries" aria-labelledby="province-industries-title">
         <div className="province-cities-heading">
           <div>
-            <h2 id="province-industries-title">صنایع و ظرفیت‌های تولیدی</h2>
+            <h2 id="province-industries-title">صنایع و ظرفیت‌های اقتصادی استان</h2>
             <p className="province-heading-sub">مزیت‌های محلی و تولیدی استان {data.name_fa}</p>
           </div>
           <Link to="/industries/">
@@ -332,119 +340,164 @@ export function ProvinceDetailPage() {
           </Link>
         </div>
         {data.industries.length ? (
-          <div className="province-industry-grid">
-            {data.industries.map((item) => {
-              const category = (
-                <span className="province-industry-category">
-                  {item.category_display || 'دسته‌بندی ثبت نشده'}
-                </span>
-              )
-              return (
-                <article className="province-industry-card" key={item.id}>
-                  {item.image && (
+          <>
+            <div className="province-industry-grid">
+              {data.industries.map((item) => {
+                const capacity = capacityLabel(
+                  item.production_capacity,
+                  item.production_capacity_unit,
+                  formatNumber,
+                )
+                const category = hasText(item.category_display) ? (
+                  <span className="province-industry-category">{item.category_display}</span>
+                ) : null
+                return (
+                  <article className="province-industry-card" key={item.id}>
                     <div className="province-industry-media">
-                      <img
+                      <IndustryImage
                         className="province-industry-image"
                         src={item.image}
                         alt={item.industry_name_fa}
-                        loading="lazy"
+                        category={item.category}
                       />
                       {category}
                     </div>
-                  )}
-                  <div className="province-industry-body">
-                    <div className="province-industry-heading">
-                      {!item.image && category}
-                      <h3>{item.industry_name_fa}</h3>
-                      {item.industry_name_en && (
-                        <span className="province-industry-en">{item.industry_name_en}</span>
-                      )}
-                    </div>
-                    <p>
-                      {item.description || item.industry_description || 'توضیحات ثبت نشده است.'}
-                    </p>
-                    <dl className="province-industry-facts">
-                      <div>
-                        <dt>سطح فعالیت</dt>
-                        <dd>{item.activity_level_display || 'ثبت نشده'}</dd>
-                      </div>
-                      <div>
-                        <dt>ظرفیت تولید</dt>
-                        <dd>
-                          {item.production_capacity !== null
-                            ? `${formatNumber(Number(item.production_capacity))} ${item.production_capacity_unit}`
-                            : 'ثبت نشده'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>آخرین به‌روزرسانی</dt>
-                        <dd>
-                          {item.updated_year !== null ? formatNumber(item.updated_year) : 'ثبت نشده'}
-                        </dd>
-                      </div>
-                    </dl>
-                    {item.competitive_advantage && (
-                      <div className="province-industry-advantage">
-                        <strong>مزیت استان</strong>
-                        <p>{item.competitive_advantage}</p>
-                      </div>
-                    )}
-                    {item.active_cities.length > 0 && (
-                      <div className="province-industry-tags">
-                        <strong>شهرهای فعال</strong>
-                        <ul>
-                          {item.active_cities.map((city) => (
-                            <li key={city.id}>
-                              {city.name_fa}
-                              {city.name_en && <small>{city.name_en}</small>}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {item.products.length > 0 && (
-                      <div className="province-industry-tags">
-                        <strong>محصولات مرتبط</strong>
-                        <ul>
-                          {item.products.map((product) => (
-                            <li className="province-tag-detail" key={product.id}>
-                              <strong>{product.name_fa}</strong>
-                              {product.name_en && <span>{product.name_en}</span>}
-                              {product.description && <small>{product.description}</small>}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {item.companies.length > 0 && (
-                      <div className="province-industry-tags">
-                        <strong>شرکت‌های فعال</strong>
-                        <ul>
-                          {item.companies.map((company) => (
-                            <li key={company.slug}>
-                              <Link to={`/companies/${encodeURIComponent(company.slug)}`}>
-                                {company.name}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {(item.source || item.source_url) && (
-                      <footer className="province-industry-source">
-                        <span>{item.source}</span>
-                        {item.source_url && (
-                          <a href={item.source_url} target="_blank" rel="noreferrer">
-                            مشاهدهٔ منبع
-                          </a>
+                    <div className="province-industry-body">
+                      <div className="province-industry-heading">
+                        <h3>
+                          <Link to={`/industries/${item.industry_slug}/`}>
+                            {item.industry_name_fa}
+                          </Link>
+                        </h3>
+                        {hasText(item.industry_name_en) && (
+                          <span className="province-industry-en">{item.industry_name_en}</span>
                         )}
-                      </footer>
-                    )}
-                  </div>
-                </article>
-              )
-            })}
-          </div>
+                      </div>
+                      {hasText(item.industry_description) && (
+                        <p className="province-industry-general">{item.industry_description}</p>
+                      )}
+                      {hasText(item.description) && <p>{item.description}</p>}
+                      <dl className="province-industry-facts">
+                        {(hasText(item.activity_level) || hasText(item.activity_level_display)) && (
+                          <div>
+                            <dt>سطح فعالیت</dt>
+                            <dd>
+                              <ActivityLevelBadge
+                                level={item.activity_level}
+                                label={item.activity_level_display}
+                              />
+                            </dd>
+                          </div>
+                        )}
+                        {capacity && (
+                          <div>
+                            <dt>ظرفیت تولید</dt>
+                            <dd>{capacity}</dd>
+                          </div>
+                        )}
+                        {item.updated_year !== null && (
+                          <div>
+                            <dt>آخرین به‌روزرسانی</dt>
+                            <dd>{formatNumber(item.updated_year)}</dd>
+                          </div>
+                        )}
+                      </dl>
+                      {hasText(item.competitive_advantage) && (
+                        <div className="province-industry-advantage">
+                          <IndustryAdvantageIcon />
+                          <strong>مزیت رقابتی استان</strong>
+                          <p>{item.competitive_advantage}</p>
+                        </div>
+                      )}
+                      {item.active_cities.length > 0 && (
+                        <div className="province-industry-tags">
+                          <strong>شهرهای فعال</strong>
+                          <ul>
+                            {item.active_cities.map((city) => (
+                              <li key={city.id}>
+                                {city.name_fa}
+                                {hasText(city.name_en) && <small>{city.name_en}</small>}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {item.products.length > 0 && (
+                        <div className="province-industry-tags">
+                          <strong>محصولات مرتبط</strong>
+                          <ul>
+                            {item.products.map((product) => (
+                              <li className="province-tag-detail" key={product.id}>
+                                <strong>{product.name_fa}</strong>
+                                {hasText(product.name_en) && <span>{product.name_en}</span>}
+                                {hasText(product.description) && (
+                                  <small>{product.description}</small>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {item.companies.length > 0 && (
+                        <div className="province-industry-tags">
+                          <strong>شرکت‌های فعال</strong>
+                          <ul>
+                            {item.companies.map((company) => (
+                              <li key={company.slug}>
+                                <Link to={`/companies/${encodeURIComponent(company.slug)}`}>
+                                  {company.name}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {(hasText(item.source) || hasText(item.source_url)) && (
+                        <footer className="province-industry-source">
+                          {hasText(item.source) && <span>{item.source}</span>}
+                          {hasText(item.source_url) && (
+                            <a href={item.source_url} target="_blank" rel="noreferrer">
+                              مشاهدهٔ منبع
+                            </a>
+                          )}
+                        </footer>
+                      )}
+                      <Link
+                        className="province-industry-cta"
+                        to={`/industries/${item.industry_slug}/`}
+                      >
+                        جزئیات صنعت
+                        <span aria-hidden="true">←</span>
+                      </Link>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+            {data.industries.some((item) => hasText(item.competitive_advantage)) && (
+              <section
+                className="province-advantages-board"
+                aria-labelledby="province-advantages-title"
+              >
+                <h3 id="province-advantages-title">مزیت‌های رقابتی استان</h3>
+                <p className="province-heading-sub">
+                  هر مزیت فقط ذیل صنعت مربوط به خودش نمایش داده می‌شود.
+                </p>
+                <ul className="province-advantages-list">
+                  {data.industries
+                    .filter((item) => hasText(item.competitive_advantage))
+                    .map((item) => (
+                      <li key={`advantage-${item.id}`}>
+                        <Link to={`/industries/${item.industry_slug}/`}>
+                          {item.industry_name_fa}
+                        </Link>
+                        <p>{item.competitive_advantage}</p>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
+          </>
         ) : (
           <p className="province-muted">
             هنوز اطلاعات مستند و منتشرشده‌ای دربارهٔ صنایع این استان ثبت نشده است.

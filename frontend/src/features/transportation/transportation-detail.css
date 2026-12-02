@@ -191,7 +191,7 @@
 .txd-collaboration > .iq-action-card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; }
 .txd-collaboration > .iq-action-card > :is(.iq-eyebrow, h2, p) { display: none; }
 .txd-collaboration > .iq-action-card .iq-action-buttons { display: block; }
-.txd-collaboration > .iq-action-card .iq-button.is-primary { width: 100%; min-height: 42px; border-radius: 10px; background: #fff; color: #143252; box-shadow: none; font-size: 12px; }
+.txd-collaboration > .iq-action-card .iq-button.is-primary { width: 100%; min-height: 44px; border-radius: 10px; background: #fff; color: #143252; box-shadow: none; font-size: 12px; }
 .txd-collaboration > .iq-action-card .iq-button.is-primary:hover { background: #edf4fb; }
 
 /* Loading and motion. */

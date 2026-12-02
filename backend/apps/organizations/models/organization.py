@@ -90,9 +90,28 @@ class Organization(UUIDTimeStampedModel):
 
     ceo_name = models.CharField(max_length=150, blank=True, verbose_name="نام مدیرعامل")
     representative_name = models.CharField(max_length=150, blank=True, verbose_name="نام نماینده")
+    representative_first_name = models.CharField(
+        max_length=80, blank=True, verbose_name="نام نماینده قانونی"
+    )
+    representative_last_name = models.CharField(
+        max_length=80, blank=True, verbose_name="نام خانوادگی نماینده قانونی"
+    )
+    representative_identity_number = models.CharField(
+        max_length=40, blank=True, verbose_name="کد ملی یا مدرک هویتی نماینده"
+    )
+    representative_position = models.CharField(
+        max_length=120, blank=True, verbose_name="سمت نماینده"
+    )
+    representative_relationship = models.CharField(
+        max_length=40, blank=True, verbose_name="نسبت نماینده با شرکت"
+    )
     representative_phone = models.CharField(
         max_length=20, blank=True, validators=[validate_phone], verbose_name="تلفن نماینده"
     )
+    activity_license_number = models.CharField(
+        max_length=80, blank=True, verbose_name="شماره مجوز فعالیت"
+    )
+    products_services = models.TextField(blank=True, verbose_name="محصولات و خدمات")
 
     # ``is_verified`` / ``is_active`` stay in sync with verification_status so existing
     # trade and directory queries keep working.

@@ -112,6 +112,11 @@ class OrganizationAdmin(ModerationModelAdmin):
                     "organization_type",
                     "ceo_name",
                     "representative_name",
+                    "representative_first_name",
+                    "representative_last_name",
+                    "representative_identity_number",
+                    "representative_position",
+                    "representative_relationship",
                     "representative_phone",
                     "members",
                 )
@@ -120,7 +125,17 @@ class OrganizationAdmin(ModerationModelAdmin):
         ("رسانه", {"fields": ("logo_preview", "logo", "cover_preview", "cover_image")}),
         (
             "ثبت و صنعت",
-            {"fields": ("national_id", "registration_number", "economic_code", "industry")},
+            {
+                "fields": (
+                    "legal_entity_type",
+                    "national_id",
+                    "registration_number",
+                    "economic_code",
+                    "industry",
+                    "activity_license_number",
+                    "products_services",
+                )
+            },
         ),
         ("معرفی", {"fields": ("description", "established_at")}),
         ("موقعیت و نشانی", {"fields": ("country", "province", "city", "address", "postal_code")}),

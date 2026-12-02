@@ -64,14 +64,14 @@ export const TRENDING: LinkItem[] = [
 
 export const DRAWER_LINKS: LinkItem[] = [
   ...TOP_LINKS,
-  { href: '/join/', label: 'ثبت کسب‌وکار' },
+  { href: '/business/', label: 'ثبت کسب‌وکار' },
   { href: '/business/', label: 'داشبورد کسب‌وکار' },
 ]
 
 export const URLS = {
   login: '/login/',
   transportAll: '/transportation/companies',
-  registerTransport: '/join',
+  registerTransport: '/business/transportation/register?step=1',
   analysisAll: '/analysis',
   reportsAll: '/analysis',
 } as const

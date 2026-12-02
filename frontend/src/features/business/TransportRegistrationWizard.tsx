@@ -16,7 +16,7 @@ import { TransportationGalleryManager } from './TransportationGalleryManager'
 import './transport-registration.css'
 
 const base = '/v1/transport-companies'
-const localKey = 'karfansa-transport-registration-draft'
+const legacyDraftKey = 'karfansa-transport-registration-draft'
 const maxFileBytes = 5 * 1024 * 1024
 
 type Identity = {
@@ -235,22 +235,6 @@ function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.'
 }
 
-function readLocalDraft(): Partial<TransportForm> {
-  try {
-    return JSON.parse(localStorage.getItem(localKey) || '{}') as Partial<TransportForm>
-  } catch {
-    return {}
-  }
-}
-
-function saveLocalDraft(value: TransportForm) {
-  try {
-    localStorage.setItem(localKey, JSON.stringify(value))
-  } catch {
-    /* Private mode may block storage. */
-  }
-}
-
 function normalizeDigits(value: string) {
   return value
     .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 1776))
@@ -386,7 +370,7 @@ export function TransportRegistrationWizard() {
   const [step, setStep] = useState(() =>
     Math.min(7, Math.max(0, Number(searchParams.get('step')) || 0)),
   )
-  const [form, setForm] = useState<TransportForm>(() => ({ ...emptyForm, ...readLocalDraft() }))
+  const [form, setForm] = useState<TransportForm>({ ...emptyForm })
   const [profile, setProfile] = useState<TransportProfile | null>(null)
   const [completion, setCompletion] = useState<Completion | null>(null)
   const [documents, setDocuments] = useState<Document[]>([])
@@ -403,6 +387,11 @@ export function TransportRegistrationWizard() {
   const saving = useRef<Promise<void> | null>(null)
   const profileRef = useRef<TransportProfile | null>(null)
   const draftVersion = useRef(0)
+  useEffect(() => {
+    // Earlier versions stored legal identity fields in localStorage. Remove that
+    // copy without reading it; saved drafts are restored from the private API.
+    try { localStorage.removeItem(legacyDraftKey) } catch { /* Storage may be blocked. */ }
+  }, [])
   const effectiveSelection = selection || activeOrganization?.id || 'new'
   const selectedId = effectiveSelection === 'new' ? '' : effectiveSelection
   const provinces = useIranProvinces()
@@ -508,7 +497,6 @@ export function TransportRegistrationWizard() {
   const update = <K extends keyof TransportForm>(key: K, value: TransportForm[K]) => {
     setForm((current) => {
       const next = { ...current, [key]: value }
-      if (effectiveSelection === 'new') saveLocalDraft(next)
       return next
     })
     setDirty(true)
@@ -576,7 +564,6 @@ export function TransportRegistrationWizard() {
         await refresh()
         if (createdId) {
           setSelection(createdId)
-          localStorage.removeItem(localKey)
           await queryClient.invalidateQueries({ queryKey: ['business'] })
         }
         if (version === draftVersion.current) setDirty(false)
@@ -787,7 +774,6 @@ export function TransportRegistrationWizard() {
       await apiPost(`${base}/my-profile/submit/`, {})
       await refresh()
       await queryClient.invalidateQueries({ queryKey: ['business'] })
-      localStorage.removeItem(localKey)
       setNotice('درخواست برای بررسی ارسال شد.')
       navigate('/business')
     } catch (error) {
@@ -967,7 +953,7 @@ export function TransportRegistrationWizard() {
                         checked={effectiveSelection === 'new'}
                         onChange={() => {
                           setSelection('new')
-                          setForm({ ...emptyForm, ...readLocalDraft() })
+                          setForm({ ...emptyForm })
                           setProfile(null)
                           profileRef.current = null
                           setCompletion(null)

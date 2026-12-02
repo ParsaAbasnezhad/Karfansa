@@ -266,7 +266,7 @@ export function TransportationCompanyDetailPage() {
               <h2 id="collaboration-title">همکاری با این شرکت</h2>
               <p>{item.inquiry_available ? 'برای گفت‌وگو درباره ظرفیت‌ها و خدمات حمل‌ونقل، درخواست خود را با این شرکت مطرح کنید.' : 'برای پیگیری همکاری، از راه ارتباطی عمومی ثبت‌شده شرکت استفاده کنید.'}</p>
               {item.inquiry_available ? (
-                <InquiryActions targetType="transport_company" slug={item.slug} title={item.name} ownerName={item.name} showContactButton={false} />
+                <InquiryActions targetType="transport_company" slug={item.slug} title={item.name} ownerName={item.name} targetImage={item.logo} showContactButton={false} />
               ) : directHref ? (
                 <a className="txd-button txd-collaboration-link" href={directHref} {...(directExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
                   {directLabel} <Icon name={directExternal ? 'external-link' : 'arrow-l'} />

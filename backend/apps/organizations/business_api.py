@@ -24,9 +24,10 @@ from apps.organizations.business_schemas import (
     OpportunityUpdateIn,
     OrganizationIn,
     OrganizationOut,
+    RegistrationCompletionOut,
     SwitchIn,
 )
-from apps.organizations.models import Organization, OrganizationMember
+from apps.organizations.models import MemberRole, Organization, OrganizationMember
 from apps.services.models import SellerProfile
 from apps.trade.models import TradeOpportunity
 
@@ -41,46 +42,80 @@ def _individual_out(profile: SellerProfile) -> IndividualOut:
     return IndividualOut(
         id=profile.pk,
         display_name=profile.display_name,
+        first_name=profile.first_name,
+        last_name=profile.last_name,
+        national_id=profile.national_id,
         professional_title=profile.professional_title,
         bio=profile.bio,
+        industry_id=profile.industry_id,
+        industry_name=profile.industry.name_fa if profile.industry_id else None,
+        products_services=profile.products_services,
+        activity_license_number=profile.activity_license_number,
         province_id=profile.province_id,
         city_id=profile.city_id,
+        country_id=profile.country_id,
         province_name=profile.province.name_fa if profile.province_id else None,
         city_name=profile.city.name_fa if profile.city_id else None,
         public_phone=profile.public_phone,
         public_email=profile.public_email,
+        activity_address=profile.activity_address,
+        postal_code=profile.postal_code,
         is_public=profile.is_public,
         verification_status=profile.verification_status,
         rejection_reason=profile.rejection_reason,
+        profile_image=profile.profile_image.url if profile.profile_image else None,
     )
 
 
 def _organization_out(org: Organization, role: str | None = None) -> OrganizationOut:
+    can_view_registration_ids = role in {MemberRole.OWNER, MemberRole.ADMIN}
     return OrganizationOut(
         id=org.pk,
         name=org.name,
+        english_name=org.english_name,
         slug=org.slug,
         organization_type=org.organization_type,
-        national_id=org.national_id,
-        registration_number=org.registration_number,
-        economic_code=org.economic_code,
+        legal_entity_type=org.legal_entity_type,
+        national_id=org.national_id if can_view_registration_ids else "",
+        registration_number=org.registration_number if can_view_registration_ids else "",
+        economic_code=org.economic_code if can_view_registration_ids else "",
+        establishment_year=org.established_at.year if org.established_at else None,
         ceo_name=org.ceo_name,
         representative_name=org.representative_name,
-        representative_phone=org.representative_phone,
+        representative_first_name=org.representative_first_name,
+        representative_last_name=org.representative_last_name,
+        representative_identity_number=(
+            org.representative_identity_number if can_view_registration_ids else ""
+        ),
+        representative_position=org.representative_position,
+        representative_relationship=org.representative_relationship,
+        representative_phone=org.representative_phone if can_view_registration_ids else "",
+        activity_license_number=org.activity_license_number,
+        products_services=org.products_services,
+        industry_id=org.industry_id,
+        industry_name=org.industry.name_fa if org.industry_id else None,
         description=org.description,
+        country_id=org.country_id,
         province_id=org.province_id,
         city_id=org.city_id,
         province_name=org.province.name_fa if org.province_id else None,
         city_name=org.city.name_fa if org.city_id else None,
         address=org.address,
+        postal_code=org.postal_code,
         phone=org.phone,
+        mobile=org.mobile,
         email=org.email,
         website=org.website,
+        whatsapp=org.whatsapp,
+        telegram=org.telegram,
+        instagram=org.instagram,
         verification_status=org.verification_status,
         rejection_reason=org.rejection_reason,
         is_verified=org.is_verified,
         is_active=org.is_active,
         role=role,
+        logo_url=org.logo.url if org.logo else None,
+        cover_url=org.cover_image.url if org.cover_image else None,
     )
 
 
@@ -160,7 +195,11 @@ def individual_profile(request: HttpRequest) -> IndividualOut:
     from apps.core.errors import ApiError
 
     user = require_user(request)
-    profile = SellerProfile.objects.select_related("province", "city").filter(user=user).first()
+    profile = (
+        SellerProfile.objects.select_related("province", "city", "industry", "country")
+        .filter(user=user)
+        .first()
+    )
     if profile is None:
         raise ApiError("پروفایل فردی پیدا نشد.", status_code=404)
     return _individual_out(profile)
@@ -170,9 +209,11 @@ def individual_profile(request: HttpRequest) -> IndividualOut:
 @decorate_view(csrf_protect)
 def patch_individual(request: HttpRequest, payload: IndividualIn) -> IndividualOut:
     user = require_user(request)
-    profile = business.update_individual(user, payload.dict())
+    profile = business.update_individual(user, payload.dict(exclude_unset=True))
     return _individual_out(
-        type(profile).objects.select_related("province", "city").get(pk=profile.pk)
+        type(profile).objects.select_related("province", "city", "industry", "country").get(
+            pk=profile.pk
+        )
     )
 
 
@@ -186,7 +227,9 @@ def upload_individual_image(
     user = require_user(request)
     profile = business.set_individual_image(user, slot, upload)
     return _individual_out(
-        type(profile).objects.select_related("province", "city").get(pk=profile.pk)
+        type(profile).objects.select_related("province", "city", "industry", "country").get(
+            pk=profile.pk
+        )
     )
 
 
@@ -212,7 +255,11 @@ def my_companies(request: HttpRequest) -> list[OrganizationOut]:
     user = require_user(request)
     rows = []
     memberships = OrganizationMember.objects.select_related(
-        "organization", "organization__province", "organization__city"
+        "organization",
+        "organization__province",
+        "organization__city",
+        "organization__industry",
+        "organization__country",
     ).filter(user=user, status="active")
     for membership in memberships:
         rows.append(_organization_out(membership.organization, role=membership.role))
@@ -234,7 +281,9 @@ def patch_company(
     payload: OrganizationIn,
 ) -> OrganizationOut:
     user = require_user(request)
-    org = business.update_organization(user, organization_id, payload.dict())
+    org = business.update_organization(
+        user, organization_id, payload.dict(exclude_unset=True)
+    )
     _org, membership = business.get_owned_organization(user, organization_id)
     return _organization_out(org, role=membership.role)
 
@@ -260,6 +309,27 @@ def submit_company(request: HttpRequest, organization_id: UUID) -> OrganizationO
     org = business.submit_organization(user, organization_id)
     _org, membership = business.get_owned_organization(user, organization_id)
     return _organization_out(org, role=membership.role)
+
+
+@router.get(
+    "/organizations/{organization_id}/completion",
+    response=RegistrationCompletionOut,
+)
+def company_completion(
+    request: HttpRequest, organization_id: UUID
+) -> RegistrationCompletionOut:
+    user = require_user(request)
+    return RegistrationCompletionOut.model_validate(
+        business.organization_registration_completion(user, organization_id)
+    )
+
+
+@router.get("/individual/completion", response=RegistrationCompletionOut)
+def individual_completion(request: HttpRequest) -> RegistrationCompletionOut:
+    user = require_user(request)
+    return RegistrationCompletionOut.model_validate(
+        business.individual_registration_completion(user)
+    )
 
 
 @router.post("/documents", response={201: DocumentOut})

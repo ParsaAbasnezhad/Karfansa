@@ -19,8 +19,9 @@ import { ContactPage } from '@/features/about/ContactPage'
 import { AuthPage } from '@/features/auth/AuthPage'
 import { AccountPage } from '@/features/account/AccountPage'
 import { BusinessDashboardPage } from '@/features/business/BusinessDashboardPage'
+import { CompanyRegistrationWizard } from '@/features/business/CompanyRegistrationWizard'
+import { IndividualRegistrationWizard } from '@/features/business/IndividualRegistrationWizard'
 import { TransportRegistrationWizard } from '@/features/business/TransportRegistrationWizard'
-import { JoinPage } from '@/features/business/JoinPage'
 import { CompaniesPage } from '@/features/companies/CompaniesPage'
 import { CompanyProfilePage } from '@/features/companies/CompanyProfilePage'
 import { IndividualsPage } from '@/features/individuals/IndividualsPage'
@@ -31,6 +32,7 @@ import { TicketDetailPage } from '@/features/support/TicketDetailPage'
 import { ProvincesPage } from '@/features/provinces/ProvincesPage'
 import { ProvinceDetailPage } from '@/features/provinces/ProvinceDetailPage'
 import { IndustriesPage } from '@/features/provinces/IndustriesPage'
+import { IndustryDetailPage } from '@/features/provinces/IndustryDetailPage'
 import { TradeOpportunitiesPage } from '@/features/trade/TradeOpportunitiesPage'
 import { TradeOpportunityDetailPage } from '@/features/trade/TradeOpportunityDetailPage'
 import {
@@ -97,12 +99,14 @@ function isLoginPath(pathname: string) {
 
 const pageTitles: { paths: string[]; title: string }[] = [
   { paths: ['/business'], title: 'داشبورد کسب‌وکار' },
+  { paths: ['/business/company/register'], title: 'ثبت شرکت' },
+  { paths: ['/business/individual/register'], title: 'ثبت فعالیت فردی' },
   { paths: ['/business/transportation/register'], title: 'ثبت شرکت حمل‌ونقل' },
   { paths: ['/about'], title: 'درباره ما' },
   { paths: ['/contact'], title: 'تماس با ما' },
   { paths: ['/analysis', '/analysis/:slug'], title: 'تحلیل و گزارش' },
   { paths: ['/provinces', '/provinces/:slug'], title: 'استان‌ها' },
-  { paths: ['/industries'], title: 'مناطق و صنایع' },
+  { paths: ['/industries', '/industries/:slug'], title: 'مناطق و صنایع' },
   { paths: ['/trade', '/trade/:slug'], title: 'فرصت‌های تجاری' },
   { paths: ['/services', '/services/listings'], title: 'بازار محصولات' },
   { paths: ['/services/listings/new'], title: 'ثبت محصول' },
@@ -138,6 +142,25 @@ function SellerLegacyRedirect() {
   return <Navigate to={`/individuals/${encodeURIComponent(sellerId)}`} replace />
 }
 
+function LegacyRegistrationRedirect({ kind }: { kind?: 'company' | 'individual' | 'transportation' }) {
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  const requested = (kind || params.get('type') || params.get('kind') || params.get('identity') || '').toLowerCase()
+  const target = requested === 'company'
+    ? '/business/company/register'
+    : requested === 'individual'
+      ? '/business/individual/register'
+      : requested === 'transportation' || requested === 'transport'
+        ? '/business/transportation/register'
+        : '/business'
+  const query = new URLSearchParams()
+  const step = params.get('step')
+  if (target !== '/business' && step && /^[1-7]$/.test(step)) query.set('step', step)
+  const draft = params.get('draft')
+  if (target === '/business/company/register' && draft && /^[0-9a-f-]{36}$/i.test(draft)) query.set('draft', draft)
+  return <Navigate to={`${target}${query.size ? `?${query}` : ''}`} replace />
+}
+
 function AppRoutes() {
   const location = useLocation()
   const siteRef = useRef<HTMLDivElement>(null)
@@ -169,6 +192,8 @@ function AppRoutes() {
         <Routes location={siteLocation}>
           <Route element={<ManagementLayout />}>
             <Route path="/business" element={<BusinessDashboardPage />} />
+            <Route path="/business/company/register" element={<CompanyRegistrationWizard />} />
+            <Route path="/business/individual/register" element={<IndividualRegistrationWizard />} />
             <Route path="/business/transportation/register" element={<TransportRegistrationWizard />} />
             <Route path="/account" element={<AccountPage />} />
             <Route
@@ -203,6 +228,7 @@ function AppRoutes() {
             <Route path="provinces" element={<ProvincesPage />} />
             <Route path="provinces/:slug" element={<ProvinceDetailPage />} />
             <Route path="industries" element={<IndustriesPage />} />
+            <Route path="industries/:slug" element={<IndustryDetailPage />} />
             <Route path="trade" element={<TradeOpportunitiesPage />} />
             <Route path="trade/:slug" element={<TradeOpportunityDetailPage />} />
             <Route path="services" element={<ServicesLandingPage />} />
@@ -235,12 +261,13 @@ function AppRoutes() {
               element={<Navigate to="/transportation/companies" replace />}
             />
             <Route path="transport" element={<Navigate to="/transportation/companies" replace />} />
-            <Route path="transport/register" element={<Navigate to="/join" replace />} />
+            <Route path="transport/register" element={<LegacyRegistrationRedirect kind="transportation" />} />
             <Route path="individuals" element={<IndividualsPage />} />
             <Route path="individuals/:individualId" element={<IndividualProfilePage />} />
             <Route path="search" element={<SearchPage />} />
-            <Route path="join" element={<JoinPage />} />
-            <Route path="register-company" element={<Navigate to="/join" replace />} />
+            <Route path="join" element={<LegacyRegistrationRedirect />} />
+            <Route path="register-company" element={<LegacyRegistrationRedirect kind="company" />} />
+            <Route path="register-individual" element={<LegacyRegistrationRedirect kind="individual" />} />
             <Route path="account/support" element={<SupportCenterPage />} />
             <Route path="account/support/:ticketNumber" element={<TicketDetailPage />} />
             <Route path="support/track" element={<GuestTrackPage />} />

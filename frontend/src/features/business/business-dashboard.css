@@ -1981,3 +1981,36 @@
 .bos-transport-links a, .bos-transport-links button { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; min-height: 42px; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--fg-soft); text-decoration: none; font: inherit; font-size: .82rem; cursor: pointer; text-align: right; }
 .bos-transport-links a:hover, .bos-transport-links button:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-tint); }
 .bos-transport-links svg { width: 1rem; height: 1rem; flex: none; }
+
+.bos-registration-entries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 18px;
+}
+.bos-registration-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  text-align: right;
+  text-decoration: none;
+  box-shadow: 0 1px 3px rgb(15 28 90 / .04);
+}
+.bos-registration-entry:hover { border-color: var(--blue); background: var(--blue-tint); }
+.bos-registration-entry:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.bos-registration-entry-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--blue-soft); color: var(--blue); }
+.bos-registration-entry-icon svg { width: 20px; height: 20px; }
+.bos-registration-entry > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }
+.bos-registration-entry strong { color: var(--navy); font-size: 13px; line-height: 1.5; }
+.bos-registration-entry small { color: var(--fg-soft); font-size: 11px; line-height: 1.5; }
+.bos-registration-entry > svg { width: 16px; height: 16px; flex: none; margin-inline-start: auto; color: var(--blue); }
+.bos-no-identity .bos-registration-entries { margin: 18px 0 0; }
+@media (max-width: 800px) { .bos-registration-entries { grid-template-columns: 1fr; } }

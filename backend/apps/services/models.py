@@ -10,7 +10,7 @@ from apps.core.slugs import build_unique_slug
 from apps.core.uploads import UploadTo
 from apps.core.validators import validate_image_extension, validate_image_size
 from apps.core.verification import VerificationStatus
-from apps.geography.models import City, Province
+from apps.geography.models import City, Country, Province
 
 from .search import normalize_search_text
 
@@ -22,10 +22,35 @@ class SellerProfile(models.Model):
         related_name="seller_profile",
     )
     display_name = models.CharField(max_length=120, verbose_name="نام نمایشی")
+    first_name = models.CharField(max_length=80, blank=True, verbose_name="نام")
+    last_name = models.CharField(max_length=80, blank=True, verbose_name="نام خانوادگی")
+    national_id = models.CharField(max_length=20, blank=True, verbose_name="کد ملی")
     bio = models.TextField(blank=True, max_length=1500, verbose_name="درباره فروشنده")
     professional_title = models.CharField(max_length=120, blank=True, verbose_name="عنوان حرفه‌ای")
+    industry = models.ForeignKey(
+        "organizations.Industry",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="individual_profiles",
+        verbose_name="صنعت یا تخصص",
+    )
+    products_services = models.TextField(blank=True, verbose_name="محصولات یا خدمات")
+    activity_license_number = models.CharField(
+        max_length=80, blank=True, verbose_name="شماره مجوز فعالیت"
+    )
     public_phone = models.CharField(max_length=20, blank=True, verbose_name="تلفن عمومی")
     public_email = models.EmailField(blank=True, verbose_name="ایمیل عمومی")
+    activity_address = models.TextField(blank=True, verbose_name="نشانی محل فعالیت")
+    postal_code = models.CharField(max_length=10, blank=True, verbose_name="کد پستی")
+    country = models.ForeignKey(
+        Country,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        verbose_name="کشور",
+    )
     profile_image = models.ImageField(
         upload_to=UploadTo("services/profiles"),
         blank=True,
@@ -82,6 +107,13 @@ class SellerProfile(models.Model):
         ]
         indexes = [
             models.Index(fields=["verification_status"], name="svc_seller_verify_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["national_id"],
+                condition=~models.Q(national_id=""),
+                name="seller_national_id_unique",
+            ),
         ]
 
     def __str__(self) -> str:

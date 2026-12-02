@@ -499,14 +499,14 @@ export function AccountPage() {
                 icon="factory"
                 title="ثبت کسب‌وکار"
                 description="شرکت یا فعالیت فردی خود را در کارفنسا معرفی کنید"
-                href="/join/"
+                href="/business/"
                 accent="is-blue"
               />
               <ActionCard
                 icon="route"
                 title="ثبت خدمت‌دهنده"
                 description="خدمات تخصصی خود را به شرکت‌ها ارائه دهید"
-                href="/transport/register/"
+                href="/business/transportation/register?step=1"
                 accent="is-gold"
               />
             </div>

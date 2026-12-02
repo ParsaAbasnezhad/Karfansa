@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { AppLink } from '@/components/AppLink'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/features/auth/useAuth'
 import { ApiError, apiGet, apiPost } from '@/lib/api-client'
 import { formatNumber } from '@/lib/format'
@@ -77,6 +76,26 @@ const memberStatuses: Record<string, string> = {
 
 const messageFrom = (error: unknown) =>
   error instanceof ApiError ? error.message : 'ارتباط با سرویس برقرار نشد.'
+
+const registrationEntries: { to: string; title: string; description: string; icon: BusinessIconName }[] = [
+  { to: '/business/company/register?step=1', title: 'ثبت شرکت', description: 'هویت حقوقی و مدارک شرکت', icon: 'building' },
+  { to: '/business/individual/register?step=1', title: 'ثبت فعالیت فردی', description: 'پروفایل حرفه‌ای و احراز هویت فردی', icon: 'user' },
+  { to: '/business/transportation/register?step=1', title: 'ثبت شرکت حمل‌ونقل', description: 'خدمات، ناوگان و مجوزهای حمل‌ونقل', icon: 'briefcase' },
+]
+
+function RegistrationEntryLinks() {
+  return (
+    <nav className="bos-registration-entries" aria-label="ثبت هویت کسب‌وکار">
+      {registrationEntries.map(({ to, title, description, icon }) => (
+        <Link key={to} className="bos-registration-entry" to={to}>
+          <span className="bos-registration-entry-icon"><BusinessIcon name={icon} /></span>
+          <span><strong>{title}</strong><small>{description}</small></span>
+          <BusinessIcon name="arrow-left" />
+        </Link>
+      ))}
+    </nav>
+  )
+}
 
 async function loadListings(signal?: AbortSignal): Promise<Listing[]> {
   const results: Listing[] = []
@@ -155,6 +174,7 @@ function LoadingState() {
 }
 
 export function BusinessDashboardPage() {
+  const location = useLocation()
   const { data: user, isPending: authPending } = useAuth()
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
@@ -354,9 +374,9 @@ export function BusinessDashboardPage() {
           <span className="bos-eyebrow">فضای مدیریت کارفنسا</span>
           <h1>مرکز مدیریت کسب‌وکار</h1>
           <p>برای مدیریت هویت تجاری، محصولات و درخواست‌ها وارد حساب خود شوید.</p>
-          <AppLink className="bos-primary" href="/login">
+          <Link className="bos-primary" to="/login" state={{ returnTo: `${location.pathname}${location.search}${location.hash}`, backgroundLocation: location }}>
             ورود به حساب <BusinessIcon name="arrow-left" />
-          </AppLink>
+          </Link>
         </div>
       </div>
     )
@@ -507,12 +527,7 @@ export function BusinessDashboardPage() {
               title="هنوز هویتی ثبت نشده"
               description="برای شروع، هویت شرکتی یا فردی خود را بسازید."
             />
-            <AppLink className="bos-primary" href="/join">
-              ایجاد هویت <BusinessIcon name="arrow-left" />
-            </AppLink>
-            <Link className="bos-inline-action" to="/business/transportation/register">
-              ثبت شرکت حمل‌ونقل
-            </Link>
+            <RegistrationEntryLinks />
           </section>
         ) : (
           <>
@@ -529,6 +544,7 @@ export function BusinessDashboardPage() {
                     <i /> داده‌های فعلی حساب
                   </span>
                 </div>
+                <RegistrationEntryLinks />
                 <div className="bos-kpis">
                   <Metric
                     icon="package"

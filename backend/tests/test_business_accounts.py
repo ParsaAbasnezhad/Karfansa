@@ -10,7 +10,12 @@ from django.test import Client
 from apps.accounts.models import User
 from apps.core.verification import VerificationStatus
 from apps.organizations.business import staff_decide_organization
-from apps.organizations.models import MemberRole, MembershipStatus, OrganizationMember
+from apps.organizations.models import (
+    MemberRole,
+    MembershipStatus,
+    Organization,
+    OrganizationMember,
+)
 from apps.services.models import ProductListing, SellerProfile, ServiceCategory
 from tests.factories import province
 from tests.organizations.test_document_validation import minimal_pdf
@@ -34,6 +39,17 @@ def otp_from_mailbox() -> str:
     match = re.search(r"\d{6}", mail.outbox[-1].body)
     assert match is not None
     return match.group(0)
+
+
+def activate_verified_company(organization_id: str) -> Organization:
+    organization = Organization.objects.get(pk=organization_id)
+    organization.verification_status = VerificationStatus.VERIFIED
+    organization.is_verified = True
+    organization.is_active = True
+    organization.save(
+        update_fields=["verification_status", "is_verified", "is_active", "updated_at"]
+    )
+    return organization
 
 
 def test_phone_registration_does_not_reveal_existing_accounts(client: Client) -> None:
@@ -136,10 +152,10 @@ def test_individual_and_company_identities_switch_and_stay_authorized(client: Cl
     assert company.status_code == 201
     company_id = company.json()["id"]
     submitted = client.post(f"/api/v1/business/organizations/{company_id}/submit")
-    assert submitted.status_code == 200
-    assert submitted.json()["verification_status"] == VerificationStatus.PENDING
-    again = client.post(f"/api/v1/business/organizations/{company_id}/submit")
-    assert again.status_code == 200
+    assert submitted.status_code == 400
+    assert submitted.json()["error"]["code"] == "bad_request"
+    assert submitted.json()["error"]["message"]
+    assert Organization.objects.get(pk=company_id).verification_status == VerificationStatus.DRAFT
 
     switched = client.post(
         "/api/v1/business/identity",
@@ -175,10 +191,19 @@ def test_membership_roles_and_last_owner(client: Client) -> None:
     tehran = province("tehran")
     company = client.post(
         "/api/v1/business/organizations",
-        data={"name": "شرکت نقش‌ها", "province_id": tehran.pk, "phone": "02111111111"},  # noqa: RUF001
+        data={
+            "name": "شرکت نقش‌ها",
+            "province_id": tehran.pk,
+            "phone": "02111111111",
+            "national_id": "12345678901",
+            "registration_number": "123456",
+            "economic_code": "123456789012",
+            "representative_identity_number": "0012345679",
+        },
         content_type="application/json",
     )
     company_id = company.json()["id"]
+    activate_verified_company(company_id)
     invited = client.post(
         f"/api/v1/business/organizations/{company_id}/members",
         data={"email": member.email},
@@ -191,6 +216,13 @@ def test_membership_roles_and_last_owner(client: Client) -> None:
     member_client.force_login(member)
     accepted = member_client.post(f"/api/v1/business/memberships/{membership.pk}/accept")
     assert accepted.status_code == 200
+    member_company = member_client.get(f"/api/v1/business/organizations/{company_id}")
+    assert member_company.status_code == 200
+    assert member_company.json()["national_id"] == ""
+    assert member_company.json()["registration_number"] == ""
+    assert member_company.json()["economic_code"] == ""
+    assert member_company.json()["representative_identity_number"] == ""
+    assert member_company.json()["representative_phone"] == ""
     blocked = member_client.post(
         f"/api/v1/business/organizations/{company_id}/opportunities",
         data={
@@ -240,9 +272,11 @@ def test_suspended_company_cannot_publish_or_unsuspend_itself(client: Client) ->
         data={"name": "نام تازه", "province_id": tehran.pk, "phone": "02122222222"},
         content_type="application/json",
     )
-    assert edited.status_code == 200
-    assert edited.json()["verification_status"] == VerificationStatus.SUSPENDED
-    assert edited.json()["is_active"] is False
+    assert edited.status_code == 403
+    assert (
+        Organization.objects.get(pk=organization_id).verification_status
+        == VerificationStatus.SUSPENDED
+    )
     opportunity = client.post(
         f"/api/v1/business/organizations/{organization_id}/opportunities",
         data={
@@ -270,6 +304,7 @@ def test_company_listing_is_not_editable_by_another_user(client: Client) -> None
         content_type="application/json",
     )
     assert company.status_code == 201
+    activate_verified_company(company.json()["id"])
     created = client.post(
         "/api/v1/services/my/listings",
         data={

@@ -252,3 +252,155 @@ def test_statistic_validation_requires_matching_category_and_period_number() -> 
         statistic.full_clean()
     assert "category" in exc_info.value.message_dict
     assert "period_number" in exc_info.value.message_dict
+
+@pytest.mark.django_db
+def test_industry_profiles_directory_filters_search_and_pagination() -> None:
+    bushehr = Province.objects.get(slug="bushehr")
+    tehran = Province.objects.get(slug="tehran")
+    petro = Industry.objects.create(
+        name_fa="صنعت پتروشیمی",
+        name_en="Petrochemical",
+        slug="petrochemical",
+        category=IndustryCategory.ENERGY,
+        description="معرفی صنعت پتروشیمی",
+        is_published=True,
+    )
+    product = Product.objects.create(name_fa="اتیلن", slug="ethylene")
+    petro.products.add(product)
+    draft = Industry.objects.create(
+        name_fa="صنعت پیش‌نویس پتروشیمی",
+        slug="draft-petro",
+        category=IndustryCategory.ENERGY,
+        is_published=False,
+    )
+    food = Industry.objects.create(
+        name_fa="صنایع غذایی",
+        slug="food-industry",
+        category=IndustryCategory.FOOD,
+        is_published=True,
+    )
+    ProvinceIndustry.objects.create(
+        province=bushehr,
+        industry=petro,
+        competitive_advantage="دسترسی به آب‌های آزاد",
+        activity_level=ProvinceIndustry.ActivityLevel.STRATEGIC,
+    )
+    ProvinceIndustry.objects.create(
+        province=tehran,
+        industry=food,
+        activity_level=ProvinceIndustry.ActivityLevel.MEDIUM,
+    )
+    ProvinceIndustry.objects.create(
+        province=bushehr,
+        industry=draft,
+        competitive_advantage="نباید دیده شود",
+    )
+
+    client = Client()
+    categories = client.get("/api/v1/geography/industry-categories/")
+    assert categories.status_code == 200
+    assert any(item["value"] == "energy" for item in categories.json())
+
+    directory = client.get(
+        "/api/v1/geography/industry-profiles/?category=energy&province=bushehr&q=%D8%A7%D8%AA%DB%8C%D9%84%D9%86&limit=10&offset=0"
+    )
+    assert directory.status_code == 200
+    payload = directory.json()
+    assert payload["count"] == 1
+    assert payload["items"][0]["slug"] == "petrochemical"
+    assert payload["items"][0]["province_count"] == 1
+    assert [item["name_fa"] for item in payload["items"][0]["products"]] == ["اتیلن"]
+    assert payload["items"][0]["provinces"][0]["province_slug"] == "bushehr"
+
+    detail = client.get("/api/v1/geography/industry-profiles/petrochemical/")
+    assert detail.status_code == 200
+    detail_payload = detail.json()
+    assert detail_payload["name_fa"] == "صنعت پتروشیمی"
+    assert len(detail_payload["province_activities"]) == 1
+    activity = detail_payload["province_activities"][0]
+    assert activity["competitive_advantage"] == "دسترسی به آب‌های آزاد"
+    assert activity["province_slug"] == "bushehr"
+
+    unpublished = client.get("/api/v1/geography/industry-profiles/draft-petro/")
+    assert unpublished.status_code == 404
+
+    province_detail = client.get("/api/v1/geography/provinces/bushehr/").json()
+    assert [item["industry_slug"] for item in province_detail["industries"]] == ["petrochemical"]
+    assert province_detail["industries"][0]["competitive_advantage"] == "دسترسی به آب‌های آزاد"
+
+
+@pytest.mark.django_db
+def test_province_industry_search_and_cache_invalidation_after_admin_update() -> None:
+    from apps.geography.cache import get_cached, invalidate_geography_content_cache, make_cache_key
+
+    bushehr = Province.objects.get(slug="bushehr")
+    industry = Industry.objects.create(
+        name_fa="پتروشیمی بوشهر",
+        slug="bushehr-petro",
+        category=IndustryCategory.ENERGY,
+        is_published=True,
+    )
+    record = ProvinceIndustry.objects.create(
+        province=bushehr,
+        industry=industry,
+        competitive_advantage="نزدیکی به عسلویه",
+        description="ظرفیت صادراتی",
+    )
+    city = ProvinceCity.objects.filter(province=bushehr).first()
+    assert city is not None
+    record.active_cities.add(city)
+
+    client = Client()
+    first = client.get("/api/v1/geography/industries/?province=bushehr")
+    assert first.status_code == 200
+    assert len(first.json()) == 1
+    assert first.json()[0]["competitive_advantage"] == "نزدیکی به عسلویه"
+    cache_key = make_cache_key("geography:province_industries", "bushehr", "", "")
+    assert get_cached(cache_key) is not None
+
+    record.competitive_advantage = "مزیت به‌روزشده"
+    record.save(update_fields=["competitive_advantage"])
+    second = client.get("/api/v1/geography/industries/?province=bushehr")
+    assert second.json()[0]["competitive_advantage"] == "مزیت به‌روزشده"
+
+    industry.is_published = False
+    industry.save(update_fields=["is_published"])
+    hidden = client.get("/api/v1/geography/industries/?province=bushehr")
+    assert hidden.json() == []
+    assert client.get("/api/v1/geography/provinces/bushehr/").json()["industries"] == []
+
+    invalidate_geography_content_cache()
+
+
+@pytest.mark.django_db
+def test_industry_profile_query_count_avoids_n_plus_one(django_assert_num_queries) -> None:
+    from apps.geography.cache import invalidate_geography_content_cache
+
+    bushehr = Province.objects.get(slug="bushehr")
+    tehran = Province.objects.get(slug="tehran")
+    for index in range(3):
+        industry = Industry.objects.create(
+            name_fa=f"صنعت آزمایشی {index}",
+            slug=f"sample-industry-{index}",
+            category=IndustryCategory.ENERGY,
+            is_published=True,
+        )
+        product = Product.objects.create(
+            name_fa=f"محصول {index}", slug=f"sample-product-{index}"
+        )
+        industry.products.add(product)
+        ProvinceIndustry.objects.create(
+            province=bushehr, industry=industry, activity_level="high"
+        )
+        ProvinceIndustry.objects.create(
+            province=tehran, industry=industry, activity_level="medium"
+        )
+
+    client = Client()
+    client.get("/api/v1/geography/industry-profiles/?limit=10&offset=0")
+    invalidate_geography_content_cache()
+    with django_assert_num_queries(7):
+        response = client.get("/api/v1/geography/industry-profiles/?limit=10&offset=0")
+    assert response.status_code == 200
+    assert response.json()["count"] >= 3
+

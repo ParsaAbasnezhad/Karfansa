@@ -60,16 +60,44 @@ class SellerProfileAdmin(ModerationModelAdmin):  # type: ignore[type-arg]
         "updated_at",
     )
     actions = ("approve_profiles", "reject_profiles", "suspend_profiles")
-    autocomplete_fields = ("user", "province", "city")
+    autocomplete_fields = ("user", "province", "city", "country", "industry")
     list_select_related = ("user", "province", "city")
     fieldsets = (
-        ("پروفایل", {"fields": ("user", "display_name", "professional_title", "bio")}),
+        (
+            "پروفایل",
+            {
+                "fields": (
+                    "user",
+                    "display_name",
+                    "first_name",
+                    "last_name",
+                    "national_id",
+                    "professional_title",
+                    "industry",
+                    "bio",
+                    "products_services",
+                    "activity_license_number",
+                )
+            },
+        ),
         (
             "تصاویر",
             {"fields": ("profile_preview", "profile_image", "cover_preview", "cover_image")},
         ),
         ("راه‌های ارتباطی", {"fields": ("public_phone", "public_email")}),
-        ("موقعیت", {"fields": ("province", "city", "is_public")}),
+        (
+            "موقعیت خصوصی",
+            {
+                "fields": (
+                    "country",
+                    "province",
+                    "city",
+                    "activity_address",
+                    "postal_code",
+                    "is_public",
+                )
+            },
+        ),
         (
             "بررسی",
             {

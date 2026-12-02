@@ -16,6 +16,22 @@ from apps.core.errors import ApiError
 from apps.core.validators import validate_image_extension, validate_image_size
 from apps.core.verification import USER_SUBMIT_STATES, VerificationStatus
 from apps.geography.models import City, Country, Province
+from apps.organizations.models.industry import Industry
+from apps.organizations.registration import (
+    approved_documents,
+    ascii_digits,
+    company_completion,
+    ensure_individual_editable,
+    ensure_org_editable,
+    established_at_from_year,
+    individual_completion,
+    required_company_documents,
+    required_individual_documents,
+    submit_company_registration,
+    submit_individual_registration,
+    validate_company_identifiers,
+    validate_individual_identifiers,
+)
 from apps.services.models import ProductInquiry, ProductListing, SellerProfile
 from apps.trade.models import OpportunityReviewStatus, TradeOpportunity
 
@@ -32,6 +48,7 @@ from .files import validate_private_document
 from .models import (
     MEMBER_ADMIN_ROLES,
     BusinessAuditLog,
+    DocumentReviewStatus,
     DocumentType,
     InvitationStatus,
     MemberRole,
@@ -42,16 +59,42 @@ from .models import (
     VerificationDocument,
 )
 
-_LEGAL_FIELDS = ("name", "national_id", "registration_number", "economic_code")
+_LEGAL_FIELDS = (
+    "name", "national_id", "registration_number", "economic_code",
+    "legal_entity_type", "organization_type", "representative_first_name",
+    "representative_last_name", "representative_identity_number",
+    "representative_position", "representative_relationship", "representative_phone",
+    "activity_license_number", "products_services", "description", "established_at",
+    "industry_id", "country_id", "province_id", "city_id", "address", "postal_code",
+    "phone", "mobile", "email",
+)
+_INDIVIDUAL_REVIEW_FIELDS = (
+    "display_name", "first_name", "last_name", "national_id", "professional_title",
+    "bio", "industry_id", "products_services", "activity_license_number",
+    "country_id", "province_id", "city_id", "activity_address", "postal_code",
+    "public_phone", "public_email",
+)
 _MAX_DOCUMENTS = 10
 
 
-def _location(province_id: int | None, city_id: int | None) -> tuple[Province | None, City | None]:
+def _location(
+    province_id: int | None,
+    city_id: int | None,
+    country_id: int | None = None,
+) -> tuple[Country | None, Province | None, City | None]:
+    country = None
+    if country_id:
+        country = Country.objects.filter(pk=country_id).first()
+        if country is None:
+            raise ApiError("کشور انتخاب‌شده معتبر نیست.")
     if province_id is None:
         if city_id:
             raise ApiError("برای انتخاب شهر، استان را هم انتخاب کنید.")
-        return None, None
-    province = Province.objects.filter(pk=province_id, country__iso2="IR").first()
+        return country or Country.objects.filter(iso2="IR").first(), None, None
+    province_qs = Province.objects.filter(pk=province_id)
+    if country:
+        province_qs = province_qs.filter(country=country)
+    province = province_qs.first()
     if province is None:
         raise ApiError("استان انتخاب‌شده معتبر نیست.")
     city = None
@@ -59,7 +102,16 @@ def _location(province_id: int | None, city_id: int | None) -> tuple[Province | 
         city = City.objects.filter(pk=city_id, province=province).first()
         if city is None:
             raise ApiError("شهر انتخاب‌شده با استان انتخابی مطابقت ندارد.")
-    return province, city
+    return country or province.country, province, city
+
+
+def _industry(industry_id: int | None) -> Industry | None:
+    if not industry_id:
+        return None
+    industry = Industry.objects.filter(pk=industry_id, is_published=True).first()
+    if industry is None:
+        raise ApiError("صنعت انتخاب‌شده معتبر نیست.")
+    return industry
 
 
 def _validation_message(exc: DjangoValidationError) -> str:
@@ -120,24 +172,47 @@ def create_individual(user: User, data: dict[str, Any]) -> SellerProfile:
             status_code=409,
             code="duplicate_profile",
         )
-    province, city = _location(data.get("province_id"), data.get("city_id"))
+    country, province, city = _location(
+        data.get("province_id"), data.get("city_id"), data.get("country_id")
+    )
+    first_name = data.get("first_name", "").strip() or user.first_name.strip()
+    last_name = data.get("last_name", "").strip() or user.last_name.strip()
+    display_name = data.get("display_name", "").strip() or f"{first_name} {last_name}".strip()
+    if len(display_name) < 2:
+        raise ApiError("نام نمایشی را کامل کنید.")
     profile = SellerProfile(
         user=user,
-        display_name=data["display_name"].strip(),
+        display_name=display_name,
+        first_name=first_name,
+        last_name=last_name,
+        national_id=ascii_digits(data.get("national_id", "").strip()),
         professional_title=data.get("professional_title", "").strip(),
         bio=data.get("bio", "").strip(),
-        public_phone=data.get("public_phone", "").strip(),
+        industry=_industry(data.get("industry_id")),
+        products_services=data.get("products_services", "").strip(),
+        activity_license_number=data.get("activity_license_number", "").strip(),
+        public_phone=data.get("public_phone", "").strip() or (user.phone or ""),
         public_email=data.get("public_email", "").strip(),
+        activity_address=data.get("activity_address", "").strip(),
+        postal_code=ascii_digits(data.get("postal_code", "").strip()),
+        country=country,
         province=province,
         city=city,
-        is_public=True,
+        is_public=False,
         verification_status=VerificationStatus.DRAFT,
     )
+    validate_individual_identifiers(profile)
     try:
         profile.full_clean()
         profile.save()
     except DjangoValidationError as exc:
         raise ApiError(_validation_message(exc)) from exc
+    except IntegrityError as exc:
+        raise ApiError(
+            "کد ملی واردشده قبلاً استفاده شده است.",
+            status_code=409,
+            code="duplicate_identifier",
+        ) from exc
     audit(user, "individual.create", profile)
     return profile
 
@@ -146,25 +221,70 @@ def update_individual(user: User, data: dict[str, Any]) -> SellerProfile:
     profile = SellerProfile.objects.filter(user=user).first()
     if profile is None:
         raise ApiError("پروفایل فردی پیدا نشد.", status_code=404)
-    suspended = profile.verification_status == VerificationStatus.SUSPENDED
-    province, city = _location(data.get("province_id"), data.get("city_id"))
-    profile.display_name = data["display_name"].strip()
-    profile.professional_title = data.get("professional_title", "").strip()
-    profile.bio = data.get("bio", "").strip()
-    profile.public_phone = data.get("public_phone", "").strip()
-    profile.public_email = data.get("public_email", "").strip()
+    ensure_individual_editable(profile)
+    previous = {field: getattr(profile, field) for field in _INDIVIDUAL_REVIEW_FIELDS}
+    country, province, city = _location(
+        data.get("province_id", profile.province_id),
+        data.get("city_id", profile.city_id),
+        data.get("country_id", profile.country_id),
+    )
+    if "first_name" in data:
+        profile.first_name = data.get("first_name", "").strip()
+    if "last_name" in data:
+        profile.last_name = data.get("last_name", "").strip()
+    display_name = data.get("display_name", "").strip()
+    if display_name:
+        profile.display_name = display_name
+    elif profile.first_name or profile.last_name:
+        profile.display_name = f"{profile.first_name} {profile.last_name}".strip()
+    if "national_id" in data:
+        profile.national_id = ascii_digits(data.get("national_id", "").strip())
+    if "professional_title" in data:
+        profile.professional_title = data.get("professional_title", "").strip()
+    if "bio" in data:
+        profile.bio = data.get("bio", "").strip()
+    if "industry_id" in data:
+        profile.industry = _industry(data.get("industry_id"))
+    if "products_services" in data:
+        profile.products_services = data.get("products_services", "").strip()
+    if "activity_license_number" in data:
+        profile.activity_license_number = data.get("activity_license_number", "").strip()
+    if "public_phone" in data:
+        profile.public_phone = data.get("public_phone", "").strip()
+    if "public_email" in data:
+        profile.public_email = data.get("public_email", "").strip()
+    if "activity_address" in data:
+        profile.activity_address = data.get("activity_address", "").strip()
+    if "postal_code" in data:
+        profile.postal_code = ascii_digits(data.get("postal_code", "").strip())
+    profile.country = country
     profile.province = province
     profile.city = city
-    if suspended:
-        profile.is_public = False
-    else:
+    if "is_public" in data:
         profile.is_public = bool(data.get("is_public", True))
+    if profile.verification_status == VerificationStatus.VERIFIED and any(
+        previous[field] != getattr(profile, field) for field in _INDIVIDUAL_REVIEW_FIELDS
+    ):
+        profile.verification_status = VerificationStatus.DRAFT
+        profile.submitted_at = None
+        profile.reviewed_at = None
+        profile.reviewed_by = None
+        profile.is_public = False
+    elif profile.verification_status != VerificationStatus.VERIFIED:
+        profile.is_public = False
+    validate_individual_identifiers(profile)
     try:
         profile.full_clean()
         profile.save()
     except DjangoValidationError as exc:
         raise ApiError(_validation_message(exc)) from exc
-    audit(user, "individual.update", profile, suspended=suspended)
+    except IntegrityError as exc:
+        raise ApiError(
+            "کد ملی واردشده قبلاً استفاده شده است.",
+            status_code=409,
+            code="duplicate_identifier",
+        ) from exc
+    audit(user, "individual.update", profile)
     return profile
 
 
@@ -176,7 +296,13 @@ def set_individual_image(user: User, slot: str, upload: UploadedFile) -> SellerP
     profile = SellerProfile.objects.filter(user=user).first()
     if profile is None:
         raise ApiError("پروفایل فردی پیدا نشد.", status_code=404)
+    ensure_individual_editable(profile)
     _save_public_image(profile, field_name, upload)
+    if profile.verification_status == VerificationStatus.VERIFIED:
+        profile.verification_status = VerificationStatus.DRAFT
+        profile.is_public = False
+        profile.submitted_at = None
+        profile.save(update_fields=["verification_status", "is_public", "submitted_at", "updated_at"])
     audit(user, "individual.image", profile, slot=slot)
     return profile
 
@@ -199,25 +325,7 @@ def submit_individual(user: User) -> SellerProfile:
         raise ApiError("پروفایل تعلیق‌شده با ارسال مجدد فعال نمی‌شود.", status_code=403)
     if profile.verification_status == VerificationStatus.PENDING:
         return profile
-    if profile.verification_status not in USER_SUBMIT_STATES | {VerificationStatus.VERIFIED}:
-        raise ApiError("این پروفایل در وضعیت فعلی قابل ارسال نیست.")
-    if len(profile.display_name.strip()) < 2:
-        raise ApiError("نام نمایشی را کامل کنید.")
-    profile.verification_status = VerificationStatus.PENDING
-    profile.submitted_at = timezone.now()
-    profile.rejection_reason = ""
-    profile.reviewed_at = None
-    profile.reviewed_by = None
-    profile.save(
-        update_fields=[
-            "verification_status",
-            "submitted_at",
-            "rejection_reason",
-            "reviewed_at",
-            "reviewed_by",
-            "updated_at",
-        ]
-    )
+    profile = submit_individual_registration(user, profile)
     audit(user, "individual.submit", profile)
     return profile
 
@@ -232,7 +340,7 @@ def _apply_org_flags(org: Organization) -> None:
         org.is_active = False
     else:
         org.is_verified = False
-        org.is_active = True
+        org.is_active = False
 
 
 def create_organization(user: User, data: dict[str, Any]) -> Organization:
@@ -240,33 +348,58 @@ def create_organization(user: User, data: dict[str, Any]) -> Organization:
     created = int(cache.get(hour_key, 0))
     if created >= 5:
         raise ApiError("تعداد ثبت شرکت در این ساعت زیاد است.", status_code=429, code="rate_limited")
-    province, city = _location(data.get("province_id"), data.get("city_id"))
+    country, province, city = _location(
+        data.get("province_id"), data.get("city_id"), data.get("country_id")
+    )
     org_type = data.get("organization_type") or OrganizationType.OTHER
     if org_type not in OrganizationType.values:
         raise ApiError("نوع شرکت معتبر نیست.")
-    country = Country.objects.filter(iso2="IR").first()
+    first_name = data.get("representative_first_name", "").strip()
+    last_name = data.get("representative_last_name", "").strip()
+    representative_name = data.get("representative_name", "").strip() or f"{first_name} {last_name}".strip()
+    name = data.get("name", "").strip()
+    if len(name) < 2:
+        raise ApiError("نام رسمی شرکت باید دست‌کم ۲ نویسه باشد.")
     org = Organization(
-        name=data["name"].strip(),
+        name=name,
         english_name=data.get("english_name", "").strip(),
         organization_type=org_type,
-        national_id=data.get("national_id", "").strip(),
-        registration_number=data.get("registration_number", "").strip(),
-        economic_code=data.get("economic_code", "").strip(),
-        ceo_name=data.get("ceo_name", "").strip(),
-        representative_name=data.get("representative_name", "").strip(),
-        representative_phone=data.get("representative_phone", "").strip(),
+        legal_entity_type=data.get("legal_entity_type", "").strip(),
+        national_id=ascii_digits(data.get("national_id", "").strip()),
+        registration_number=ascii_digits(data.get("registration_number", "").strip()),
+        economic_code=ascii_digits(data.get("economic_code", "").strip()),
+        ceo_name=data.get("ceo_name", "").strip() or representative_name,
+        representative_name=representative_name,
+        representative_first_name=first_name,
+        representative_last_name=last_name,
+        representative_identity_number=ascii_digits(
+            data.get("representative_identity_number", "").strip()
+        ),
+        representative_position=data.get("representative_position", "").strip(),
+        representative_relationship=data.get("representative_relationship", "").strip(),
+        representative_phone=data.get("representative_phone", "").strip() or (user.phone or ""),
+        activity_license_number=data.get("activity_license_number", "").strip(),
+        products_services=data.get("products_services", "").strip(),
+        industry=_industry(data.get("industry_id")),
         description=data.get("description", "").strip(),
-        country=country,
+        established_at=established_at_from_year(data.get("establishment_year")),
+        country=country or Country.objects.filter(iso2="IR").first(),
         province=province,
         city=city,
         address=data.get("address", "").strip(),
+        postal_code=ascii_digits(data.get("postal_code", "").strip()),
         phone=data.get("phone", "").strip(),
+        mobile=data.get("mobile", "").strip(),
         email=data.get("email", "").strip(),
         website=data.get("website", "").strip(),
+        whatsapp=data.get("whatsapp", "").strip(),
+        telegram=data.get("telegram", "").strip(),
+        instagram=data.get("instagram", "").strip(),
         verification_status=VerificationStatus.DRAFT,
         is_verified=False,
-        is_active=True,
+        is_active=False,
     )
+    validate_company_identifiers(org)
     try:
         with transaction.atomic():
             org.full_clean()
@@ -309,6 +442,8 @@ def get_owned_organization(
             "organization",
             "organization__province",
             "organization__city",
+            "organization__industry",
+            "organization__country",
         )
         .filter(organization_id=organization_id, user=user, status=MembershipStatus.ACTIVE)
         .first()
@@ -322,40 +457,74 @@ def update_organization(user: User, organization_id: UUID, data: dict[str, Any])
     org, membership = get_owned_organization(user, organization_id)
     if membership.role not in PROFILE_ROLES:
         raise ApiError("نقش شما اجازه ویرایش اطلاعات شرکت را نمی‌دهد.", status_code=403)
-    suspended = org.verification_status == VerificationStatus.SUSPENDED
+    ensure_org_editable(org)
     previous = {field: getattr(org, field) for field in _LEGAL_FIELDS}
-    province, city = _location(data.get("province_id"), data.get("city_id"))
+    country, province, city = _location(
+        data.get("province_id", org.province_id),
+        data.get("city_id", org.city_id),
+        data.get("country_id", org.country_id),
+    )
     org_type = data.get("organization_type") or org.organization_type
     if org_type not in OrganizationType.values:
         raise ApiError("نوع شرکت معتبر نیست.")
-    org.name = data["name"].strip()
-    org.english_name = data.get("english_name", "").strip()
+    assignments = {
+        "name": "name",
+        "english_name": "english_name",
+        "legal_entity_type": "legal_entity_type",
+        "ceo_name": "ceo_name",
+        "representative_name": "representative_name",
+        "representative_first_name": "representative_first_name",
+        "representative_last_name": "representative_last_name",
+        "representative_position": "representative_position",
+        "representative_relationship": "representative_relationship",
+        "representative_phone": "representative_phone",
+        "activity_license_number": "activity_license_number",
+        "products_services": "products_services",
+        "description": "description",
+        "address": "address",
+        "phone": "phone",
+        "mobile": "mobile",
+        "email": "email",
+        "website": "website",
+        "whatsapp": "whatsapp",
+        "telegram": "telegram",
+        "instagram": "instagram",
+    }
+    digit_fields = {
+        "national_id",
+        "registration_number",
+        "economic_code",
+        "representative_identity_number",
+        "postal_code",
+    }
+    for source, field in assignments.items():
+        if source in data and data[source] is not None:
+            setattr(org, field, str(data[source]).strip())
+    for field in digit_fields:
+        if field in data and data[field] is not None:
+            setattr(org, field, ascii_digits(str(data[field]).strip()))
+    if "industry_id" in data:
+        org.industry = _industry(data.get("industry_id"))
+    if "establishment_year" in data:
+        org.established_at = established_at_from_year(data.get("establishment_year"))
     org.organization_type = org_type
-    org.national_id = data.get("national_id", "").strip()
-    org.registration_number = data.get("registration_number", "").strip()
-    org.economic_code = data.get("economic_code", "").strip()
-    org.ceo_name = data.get("ceo_name", "").strip()
-    org.representative_name = data.get("representative_name", "").strip()
-    org.representative_phone = data.get("representative_phone", "").strip()
-    org.description = data.get("description", "").strip()
+    org.country = country
     org.province = province
     org.city = city
-    org.address = data.get("address", "").strip()
-    org.phone = data.get("phone", "").strip()
-    org.email = data.get("email", "").strip()
-    org.website = data.get("website", "").strip()
+    composed = f"{org.representative_first_name} {org.representative_last_name}".strip()
+    if composed:
+        org.representative_name = composed
+        if not org.ceo_name:
+            org.ceo_name = composed
     legal_changed = any(previous[field] != getattr(org, field) for field in _LEGAL_FIELDS)
-    if suspended:
-        pass
-    elif legal_changed and org.verification_status == VerificationStatus.VERIFIED:
-        org.verification_status = VerificationStatus.PENDING
-        org.submitted_at = timezone.now()
+    if legal_changed and org.verification_status == VerificationStatus.VERIFIED:
+        org.verification_status = VerificationStatus.DRAFT
+        org.submitted_at = None
         org.rejection_reason = ""
+        org.reviewed_at = None
+        org.reviewed_by = None
     _apply_org_flags(org)
-    if suspended:
-        org.verification_status = VerificationStatus.SUSPENDED
-        org.is_verified = False
-        org.is_active = False
+    validate_company_identifiers(org)
     try:
         org.full_clean()
         org.save()
@@ -384,7 +553,15 @@ def set_organization_image(
     org, membership = get_owned_organization(user, organization_id)
     if membership.role not in PROFILE_ROLES:
         raise ApiError("نقش شما اجازه ویرایش تصاویر شرکت را نمی‌دهد.", status_code=403)
+    ensure_org_editable(org)
     _save_public_image(org, field_name, upload)
+    if org.verification_status == VerificationStatus.VERIFIED:
+        org.verification_status = VerificationStatus.DRAFT
+        org.submitted_at = None
+        org.reviewed_at = None
+        org.reviewed_by = None
+        _apply_org_flags(org)
+        org.save(update_fields=["verification_status", "submitted_at", "reviewed_at", "reviewed_by", "is_verified", "is_active", "updated_at"])
     audit(user, "organization.image", org, slot=slot)
     return org
 
@@ -393,24 +570,23 @@ def submit_organization(user: User, organization_id: UUID) -> Organization:
     org, membership = get_owned_organization(user, organization_id)
     if membership.role not in VERIFICATION_ROLES:
         raise ApiError("فقط مالک یا مدیر می‌تواند درخواست تأیید بفرستد.", status_code=403)
-    if org.verification_status == VerificationStatus.SUSPENDED:
-        raise ApiError("شرکت تعلیق‌شده با ارسال مجدد فعال نمی‌شود.", status_code=403)
-    if org.verification_status == VerificationStatus.PENDING:
-        return org
-    if org.verification_status not in USER_SUBMIT_STATES | {VerificationStatus.VERIFIED}:
-        raise ApiError("این شرکت در وضعیت فعلی قابل ارسال نیست.")
-    has_contact = bool(org.phone or org.representative_phone)
-    if not org.name.strip() or org.province_id is None or not has_contact:
-        raise ApiError("نام، استان و یک شماره تماس را قبل از ارسال کامل کنید.")
-    org.verification_status = VerificationStatus.PENDING
-    org.submitted_at = timezone.now()
-    org.rejection_reason = ""
-    org.reviewed_at = None
-    org.reviewed_by = None
-    _apply_org_flags(org)
-    org.save()
+    org = submit_company_registration(user, org)
     audit(user, "organization.submit", org)
     return org
+
+
+def organization_registration_completion(user: User, organization_id: UUID) -> dict[str, Any]:
+    org, membership = get_owned_organization(user, organization_id)
+    if membership.role not in PROFILE_ROLES:
+        raise ApiError("نقش شما اجازه مشاهده وضعیت ثبت را نمی‌دهد.", status_code=403)
+    return company_completion(org)
+
+
+def individual_registration_completion(user: User) -> dict[str, Any]:
+    profile = SellerProfile.objects.filter(user=user).first()
+    if profile is None:
+        raise ApiError("پروفایل فردی پیدا نشد.", status_code=404)
+    return individual_completion(profile)
 
 
 @transaction.atomic
@@ -430,6 +606,23 @@ def staff_decide_organization(
         raise DjangoValidationError("وضعیت بررسی معتبر نیست.")
     if status == VerificationStatus.REJECTED and not reason.strip():
         raise DjangoValidationError("دلیل رد الزامی است.")
+    organization = Organization.objects.select_for_update().get(pk=organization.pk)
+    if status == VerificationStatus.VERIFIED:
+        if organization.verification_status != VerificationStatus.PENDING:
+            raise DjangoValidationError("فقط درخواست در انتظار بررسی قابل تأیید است.")
+        try:
+            validate_company_identifiers(organization)
+        except ApiError as exc:
+            raise DjangoValidationError(str(exc)) from exc
+        completion = company_completion(organization)
+        if completion["missing"]:
+            raise DjangoValidationError(
+                "اطلاعات و مدارک الزامی ناقص است: " + ", ".join(completion["missing"])
+            )
+        if not required_company_documents(organization) <= approved_documents(organization):
+            raise DjangoValidationError("مدارک لازم باید در مدیریت تأیید شوند.")
+    elif status == VerificationStatus.REJECTED and organization.verification_status != VerificationStatus.PENDING:
+        raise DjangoValidationError("فقط درخواست در انتظار بررسی قابل رد است.")
     organization.verification_status = status
     organization.rejection_reason = reason.strip() if status == VerificationStatus.REJECTED else ""
     organization.reviewed_at = timezone.now()
@@ -456,12 +649,28 @@ def staff_decide_individual(
         raise DjangoValidationError("وضعیت بررسی معتبر نیست.")
     if status == VerificationStatus.REJECTED and not reason.strip():
         raise DjangoValidationError("دلیل رد الزامی است.")
+    profile = SellerProfile.objects.select_for_update().get(pk=profile.pk)
+    if status == VerificationStatus.VERIFIED:
+        if profile.verification_status != VerificationStatus.PENDING:
+            raise DjangoValidationError("فقط درخواست در انتظار بررسی قابل تأیید است.")
+        try:
+            validate_individual_identifiers(profile)
+        except ApiError as exc:
+            raise DjangoValidationError(str(exc)) from exc
+        completion = individual_completion(profile)
+        if completion["missing"]:
+            raise DjangoValidationError(
+                "اطلاعات و مدارک الزامی ناقص است: " + ", ".join(completion["missing"])
+            )
+        if not required_individual_documents(profile) <= approved_documents(profile):
+            raise DjangoValidationError("مدارک لازم باید در مدیریت تأیید شوند.")
+    elif status == VerificationStatus.REJECTED and profile.verification_status != VerificationStatus.PENDING:
+        raise DjangoValidationError("فقط درخواست در انتظار بررسی قابل رد است.")
     profile.verification_status = status
     profile.rejection_reason = reason.strip() if status == VerificationStatus.REJECTED else ""
     profile.reviewed_at = timezone.now()
     profile.reviewed_by = reviewer
-    if status == VerificationStatus.SUSPENDED:
-        profile.is_public = False
+    profile.is_public = status == VerificationStatus.VERIFIED
     profile.save()
     audit(reviewer, "individual.decision", profile, status=status)
 
@@ -494,11 +703,25 @@ def add_document(
         target, object_id = _target_for_documents(user, kind, identity_id)
     except ValueError as exc:
         raise ApiError("شناسه شرکت معتبر نیست.") from exc
+    if kind == "organization":
+        ensure_org_editable(target)
+    else:
+        ensure_individual_editable(target)
     content_type = ContentType.objects.get_for_model(target)
     existing = VerificationDocument.objects.filter(content_type=content_type, object_id=object_id)
-    if existing.count() >= _MAX_DOCUMENTS:
+    replacement = existing.filter(document_type=document_type).first()
+    if replacement is None and existing.count() >= _MAX_DOCUMENTS:
         raise ApiError("برای هر هویت حداکثر 10 مدرک می‌توان بارگذاری کرد.")
     validate_private_document(upload)
+    if replacement is not None:
+        replacement.file = upload
+        replacement.review_status = DocumentReviewStatus.PENDING
+        replacement.rejection_reason = ""
+        replacement.uploaded_by = user
+        replacement.save()
+        _mark_document_change(target)
+        audit(user, "document.replace", replacement, document_type=document_type)
+        return replacement
     document = VerificationDocument(
         content_type=content_type,
         object_id=object_id,
@@ -507,8 +730,24 @@ def add_document(
         uploaded_by=user,
     )
     document.save()
+    _mark_document_change(target)
     audit(user, "document.upload", document, document_type=document_type)
     return document
+
+
+def _mark_document_change(target: Organization | SellerProfile) -> None:
+    if target.verification_status != VerificationStatus.VERIFIED:
+        return
+    target.verification_status = VerificationStatus.DRAFT
+    target.submitted_at = None
+    target.reviewed_at = None
+    target.reviewed_by = None
+    if isinstance(target, Organization):
+        _apply_org_flags(target)
+        target.save(update_fields=["verification_status", "submitted_at", "reviewed_at", "reviewed_by", "is_verified", "is_active", "updated_at"])
+    else:
+        target.is_public = False
+        target.save(update_fields=["verification_status", "submitted_at", "reviewed_at", "reviewed_by", "is_public", "updated_at"])
 
 
 def documents_for(user: User, kind: str, identity_id: str) -> QuerySet[VerificationDocument]:
@@ -545,8 +784,7 @@ def document_for_user(user: User, document_id: int) -> VerificationDocument:
             user=user,
             status=MembershipStatus.ACTIVE,
         )
-        if transport_linked:
-            memberships = memberships.filter(role__in=VERIFICATION_ROLES)
+        memberships = memberships.filter(role__in=VERIFICATION_ROLES)
         if not memberships.exists():
             raise ApiError("مدرک پیدا نشد.", status_code=404)
         return document

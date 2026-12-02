@@ -15,6 +15,7 @@ class DocumentType(models.TextChoices):
     IDENTITY = "identity", "مدرک هویتی"
     TRANSPORT_LICENSE = "transport_license", "مجوز فعالیت حمل‌ونقل"
     OWNERSHIP_PROOF = "ownership_proof", "مدرک مالکیت یا نمایندگی قانونی"
+    ACTIVITY_LICENSE = "activity_license", "مجوز فعالیت اقتصادی"
     OTHER = "other", "سایر"
 
 

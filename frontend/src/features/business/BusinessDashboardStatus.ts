@@ -5,6 +5,7 @@ export const statusLabels: Record<string, string> = {
   pending_review: 'در انتظار بررسی',
   approved: 'تأییدشده',
   verified: 'تأییدشده',
-  rejected: 'ردشده',
+  rejected: 'رد شده',
+  needs_correction: 'نیازمند اصلاح',
   suspended: 'تعلیق‌شده',
 }

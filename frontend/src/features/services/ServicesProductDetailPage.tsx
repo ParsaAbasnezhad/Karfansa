@@ -153,6 +153,7 @@ export function ServicesProductDetailPage() {
             slug={item.slug}
             title={item.title}
             ownerName={item.organization_name || item.seller.display_name}
+            targetImage={item.images[0]?.url}
           />
         </aside>
       </div>

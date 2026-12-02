@@ -84,8 +84,44 @@
 
 .industries-filter-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
+}
+
+.industries-search {
+  flex: 1 1 220px;
+}
+
+.industries-filter-controls input[type='search'] {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--industry-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--industry-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.industries-filter-controls input[type='search']:focus-visible {
+  border-color: var(--industry-green);
+  box-shadow: 0 0 0 4px var(--blue-soft);
+  outline: 0;
+}
+
+.industries-search-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--industry-green);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .industries-filter-controls label {
@@ -244,6 +280,14 @@
   width: 100%;
   height: 130px;
   object-fit: cover;
+  background: var(--industry-soft);
+}
+
+.industry-card-image.is-fallback {
+  display: grid;
+  place-items: center;
+  color: var(--industry-green);
+  border-bottom: 1px solid var(--industry-line);
 }
 
 .industry-card-image-placeholder {
@@ -265,6 +309,160 @@
   border-radius: 12px;
   background: #fff;
   color: var(--industry-green);
+}
+
+.industry-province-count {
+  color: var(--industry-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.industry-card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  color: var(--industry-green);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: gap 160ms ease;
+}
+
+.industry-card-cta:hover {
+  gap: 10px;
+}
+
+.industry-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--industry-soft);
+  color: var(--industry-green-dark);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.industry-activity-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.industry-activity.is-low {
+  color: #6b7280;
+  background: #f3f4f6;
+}
+
+.industry-activity.is-medium {
+  color: #1d4ed8;
+  background: var(--blue-soft);
+}
+
+.industry-activity.is-high {
+  color: #0f766e;
+  background: #ecfdf5;
+}
+
+.industry-activity.is-strategic {
+  color: #9a3412;
+  background: #fff7ed;
+}
+
+.industry-product-list.compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.industry-product-list.compact li {
+  padding: 6px 8px;
+}
+
+.industry-tags a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.industry-tags a:hover {
+  color: var(--industry-green);
+}
+
+.industries-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.industries-pagination button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--industry-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--industry-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.industries-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.industry-card-skel .industry-skel-block,
+.industry-skel-line {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eef2f8 0%, #f8fafc 50%, #eef2f8 100%);
+  background-size: 200% 100%;
+  animation: industry-skel 1.2s ease infinite;
+}
+
+.industry-skel-line {
+  height: 12px;
+  margin-top: 10px;
+}
+
+.industry-skel-line.is-title {
+  width: 70%;
+  height: 16px;
+}
+
+.industry-skel-line.is-short {
+  width: 40%;
+}
+
+.industry-skel-line.is-action {
+  width: 30%;
+  margin-top: 18px;
+}
+
+@keyframes industry-skel {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .industry-category-icon {
@@ -423,6 +621,9 @@
 }
 
 .industry-tags li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 2px 9px;
   border: 1px solid var(--industry-line);
   border-radius: 6px;

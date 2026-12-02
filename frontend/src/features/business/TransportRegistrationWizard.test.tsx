@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import { TransportRegistrationWizard } from './TransportRegistrationWizard'
 
@@ -40,6 +40,51 @@ describe('transport registration wizard', () => {
   beforeEach(() => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
     localStorage.removeItem('karfansa-transport-registration-draft')
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('removes an old browser draft and never stores legal identity fields locally', async () => {
+    const legacyKey = 'karfansa-transport-registration-draft'
+    localStorage.setItem(legacyKey, JSON.stringify({ representative_identity_number: '0123456789' }))
+    const storageWrite = vi.spyOn(Storage.prototype, 'setItem')
+    installFetch()
+    renderWithProviders(<TransportRegistrationWizard />, {
+      route: '/business/transportation/register?step=1',
+    })
+    expect(await screen.findByRole('heading', { name: 'اطلاعات حقوقی' })).toBeVisible()
+    expect(localStorage.getItem(legacyKey)).toBeNull()
+    await userEvent.type(screen.getByRole('textbox', { name: /شناسه ملی شرکت/ }), '12345678901')
+    expect(storageWrite.mock.calls.some(([key]) => key === legacyKey)).toBe(false)
+  })
+
+  it('restores an existing transportation draft from the authenticated profile API', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      let data: unknown
+      if (url.endsWith('/v1/auth/me')) data = user
+      else if (url.endsWith('/v1/business/identities')) data = {
+        identities: [{ kind: 'organization', id: 'org-1', role: 'owner', label: 'باربری سرور', verification_status: 'draft', is_active_context: true }],
+        active: { kind: 'organization', id: 'org-1', role: 'owner', label: 'باربری سرور', verification_status: 'draft', is_active_context: true },
+      }
+      else if (url.endsWith('/v1/transport-companies/my-profile/')) data = {
+        id: 'transport-1', status: 'draft', name: 'باربری ذخیره‌شده',
+        national_id: '12345678901', representative_identity_number: '0123456789',
+      }
+      else if (url.endsWith('/v1/transport-companies/my-profile/completion/')) data = { percentage: 25, missing: ['address'], can_submit: false }
+      else if (url.endsWith('/v1/transport-companies/my-profile/documents/')) data = []
+      else if (url.includes('/v1/geography/countries/')) data = [{ id: 1, iso2: 'IR', name_fa: 'ایران' }]
+      else if (url.includes('/v1/geography/provinces/')) data = [{ id: 11, name_fa: 'تهران' }]
+      else if (url.endsWith('/v1/transport-companies/transport-types/')) data = [{ code: 'road', name_fa: 'جاده‌ای' }]
+      else if (url.endsWith('/v1/transport-companies/vehicle-types/')) data = [{ slug: 'truck', name_fa: 'کامیون', mode_code: 'road' }]
+      else throw new Error(`Unexpected request: ${url}`)
+      return { ok: true, status: 200, json: async () => data }
+    }))
+    renderWithProviders(<TransportRegistrationWizard />, {
+      route: '/business/transportation/register?step=1',
+    })
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /نام فارسی شرکت/ })).toHaveValue('باربری ذخیره‌شده'))
+    expect(screen.getByRole('textbox', { name: /شناسه ملی شرکت/ })).toHaveValue('12345678901')
+    expect(localStorage.getItem('karfansa-transport-registration-draft')).toBeNull()
   })
 
   it('opens inside the business workspace and requires legal fields before continuing', async () => {

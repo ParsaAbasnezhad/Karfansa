@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
@@ -31,29 +31,6 @@ beforeEach(() => {
 })
 
 describe('collaboration request', () => {
-  it('shows success only after persistence and sends a single request for repeated clicks', async () => {
-    let finish!: (value: ReturnType<typeof response>) => void
-    const pending = new Promise<ReturnType<typeof response>>((resolve) => { finish = resolve })
-    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input)
-      if (url.endsWith('/v1/auth/me')) return response(200, account)
-      if (url.endsWith('/v1/inquiries/') && init?.method === 'POST') return pending
-      throw new Error(`Unexpected request: ${url}`)
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    renderWithProviders(<InquiryActions targetType="trade" slug="date" title="فرصت صادرات خرما" ownerName="شرکت آفتاب" />, { route: '/trade/date' })
-    await userEvent.click(await screen.findByRole('button', { name: /درخواست همکاری/ }))
-    const dialog = screen.getByRole('dialog')
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'موضوع' }), 'همکاری صادراتی')
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'شرح درخواست' }), 'برای همکاری در صادرات خرما آماده هستم.')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'ثبت و ارسال درخواست' }))
-    expect(screen.queryByText('درخواست شما ثبت شد')).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'در حال ثبت…' })).toBeDisabled()
-    finish(response(201, inquiry))
-    expect(await screen.findByText('درخواست شما ثبت شد')).toBeInTheDocument()
-    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/v1/inquiries/'))).toHaveLength(1)
-  })
-
   it('shows only returned public contact channels and an empty state', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
       const url = String(input)

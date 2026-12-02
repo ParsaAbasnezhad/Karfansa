@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '@/test/render'
 import { IndustriesPage } from './IndustriesPage'
+import { IndustryDetailPage } from './IndustryDetailPage'
 import { ProvinceDetailPage } from './ProvinceDetailPage'
 import { ProvincesPage } from './ProvincesPage'
 import provinceMap from './iran-provinces-map.json'
@@ -300,11 +301,18 @@ describe('province pages', () => {
       screen.getByText('تهران', { selector: '.province-city-list strong' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('هنوز دادهٔ اقتصادی تأییدشده‌ای برای این استان ثبت نشده است.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'صنایع و ظرفیت‌های تولیدی' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'صنایع و ظرفیت‌های اقتصادی استان' }),
+    ).toBeInTheDocument()
     expect(screen.getByText('محصول غذایی')).toBeInTheDocument()
     expect(screen.getByText('شرکت غذایی')).toBeInTheDocument()
     expect(screen.getByText('۱۲ تن')).toBeInTheDocument()
     expect(screen.getByText('گزارش رسمی')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('link', { name: 'صنایع غذایی' })[0],
+    ).toHaveAttribute('href', '/industries/food/')
+    expect(screen.getByRole('heading', { name: 'مزیت‌های رقابتی استان' })).toBeInTheDocument()
+    expect(screen.getAllByText('مزیت محلی').length).toBeGreaterThan(0)
     expect(screen.getByText('Tehran', { selector: '.province-name-en' })).toBeInTheDocument()
     expect(screen.getByText('شناسنامهٔ استان')).toBeInTheDocument()
   })
@@ -453,7 +461,8 @@ describe('province pages', () => {
   it('filters published industries by selected category and province', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
     const fetchMock = vi.fn().mockImplementation(async (input: string) => {
-      if (String(input).includes('/v1/geography/provinces/')) {
+      const url = String(input)
+      if (url.includes('/v1/geography/provinces/')) {
         return {
           ok: true,
           status: 200,
@@ -468,7 +477,18 @@ describe('province pages', () => {
           ],
         }
       }
-      return { ok: true, status: 200, json: async () => [] }
+      if (url.includes('/v1/geography/industry-categories/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{ value: 'energy', label: 'پتروشیمی و انرژی' }],
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [], count: 0, limit: 12, offset: 0 }),
+      }
     })
     vi.stubGlobal('fetch', fetchMock)
 
@@ -478,12 +498,98 @@ describe('province pages', () => {
     await userEvent.selectOptions(screen.getByLabelText('استان'), 'tehran')
     await userEvent.selectOptions(screen.getByLabelText('دسته‌بندی صنعت'), 'energy')
 
-    expect(fetchMock).toHaveBeenLastCalledWith(
-      '/api/v1/geography/industries/?province=tehran&category=energy',
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/geography/industry-profiles/?'),
+      expect.any(Object),
+    )
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/province=tehran/),
+      expect.any(Object),
+    )
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/category=energy/),
       expect.any(Object),
     )
     expect(
       await screen.findByText('برای این فیلتر هنوز صنعت منتشرشده‌ای ثبت نشده است.'),
+    ).toBeInTheDocument()
+  })
+
+  it('renders industry detail with province-specific advantages and navigation', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'false')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: 1,
+          slug: 'petrochemical',
+          name_fa: 'صنعت پتروشیمی',
+          name_en: 'Petrochemical',
+          category: 'energy',
+          category_display: 'پتروشیمی و انرژی',
+          description: 'معرفی صنعت',
+          image: null,
+          products: [{ id: 1, slug: 'ethylene', name_fa: 'اتیلن', name_en: '', description: '' }],
+          provinces: [
+            {
+              province_slug: 'bushehr',
+              province_name_fa: 'بوشهر',
+              activity_level: 'strategic',
+              activity_level_display: 'راهبردی',
+            },
+          ],
+          province_count: 1,
+          province_activities: [
+            {
+              id: 11,
+              province_id: 2,
+              province_slug: 'bushehr',
+              province_name_fa: 'بوشهر',
+              industry_id: 1,
+              industry_slug: 'petrochemical',
+              industry_name_fa: 'صنعت پتروشیمی',
+              industry_name_en: 'Petrochemical',
+              category: 'energy',
+              category_display: 'پتروشیمی و انرژی',
+              industry_description: 'معرفی صنعت',
+              image: null,
+              description: 'فعالیت در عسلویه',
+              activity_level: 'strategic',
+              activity_level_display: 'راهبردی',
+              production_capacity: '100',
+              production_capacity_unit: 'هزار تن',
+              competitive_advantage: 'دسترسی به آب‌های آزاد',
+              source: 'گزارش وزارت نفت',
+              source_url: 'https://example.com/source',
+              updated_year: 1403,
+              active_cities: [],
+              products: [],
+              companies: [],
+            },
+          ],
+        }),
+      }),
+    )
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/industries/:slug/" element={<IndustryDetailPage />} />
+      </Routes>,
+      { route: '/industries/petrochemical/' },
+    )
+
+    expect(await screen.findByRole('heading', { name: 'صنعت پتروشیمی' })).toBeInTheDocument()
+    expect(screen.getByText('اتیلن')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'بوشهر' })[0]).toHaveAttribute(
+      'href',
+      '/provinces/bushehr/',
+    )
+    expect(screen.getAllByText('دسترسی به آب‌های آزاد').length).toBeGreaterThan(0)
+    expect(screen.getByText('۱۰۰ هزار تن')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'مزیت‌های رقابتی به تفکیک استان' }),
     ).toBeInTheDocument()
   })
 })
