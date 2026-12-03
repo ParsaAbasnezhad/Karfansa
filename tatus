@@ -1,0 +1,11 @@
+ backend/apps/core/admin.py                         |   8 [32m+[m
+ backend/apps/core/static/core/admin/dashboard.js   | 162 [32m+++++++[m[31m------[m
+ .../apps/core/static/core/admin/karfansa-admin.css | 256 [32m+++++++++++++[m[31m--------[m
+ backend/apps/intents/static/intents/admin.css      | 120 [32m+++++++[m[31m---[m
+ backend/apps/organizations/admin.py                |  11 [32m+[m[31m-[m
+ backend/apps/trade/admin.py                        |  48 [32m+[m[31m---[m
+ backend/apps/transportation/admin.py               |  26 [32m++[m[31m-[m
+ backend/celerybeat-schedule                        | Bin [31m3584[m -> [32m3584[m bytes
+ backend/config/settings/base.py                    |  10 [32m+[m[31m-[m
+ backend/tests/test_admin_console.py                | 134 [31m-----------[m
+ 10 files changed, 392 insertions(+), 383 deletions(-)

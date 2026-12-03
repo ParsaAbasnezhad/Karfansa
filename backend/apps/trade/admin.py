@@ -218,47 +218,17 @@ class TradeOpportunityAdmin(ModerationModelAdmin):  # type: ignore[type-arg]
 
     @admin.display(description="سطح فرصت", ordering="opportunity_level")
     def level_badge(self, obj: TradeOpportunity):
-        styles = {
-            OpportunityLevel.NORMAL: (
-                "فرصت عادی",
-                "#64748b",
-                "#f1f5f9",
-            ),
-            OpportunityLevel.IMPORTANT: (
-                "فرصت مهم",
-                "#2563eb",
-                "#dbeafe",
-            ),
-            OpportunityLevel.HIGH_PROFIT: (
-                "سودآوری بالا",
-                "#15803d",
-                "#dcfce7",
-            ),
-            OpportunityLevel.SPECIAL: (
-                "فرصت ویژه",
-                "#c2410c",
-                "#ffedd5",
-            ),
-            OpportunityLevel.STRATEGIC: (
-                "استراتژیک",
-                "#7e22ce",
-                "#f3e8ff",
-            ),
+        labels = {
+            OpportunityLevel.NORMAL: ("فرصت عادی", "normal"),
+            OpportunityLevel.IMPORTANT: ("فرصت مهم", "important"),
+            OpportunityLevel.HIGH_PROFIT: ("سودآوری بالا", "high-profit"),
+            OpportunityLevel.SPECIAL: ("فرصت ویژه", "special"),
+            OpportunityLevel.STRATEGIC: ("استراتژیک", "strategic"),
         }
-
-        label, color, background = styles.get(
-            obj.opportunity_level,
-            ("نامشخص", "#64748b", "#f1f5f9"),
-        )
+        label, level = labels.get(obj.opportunity_level, ("نامشخص", "normal"))
 
         return format_html(
-            '<span style="background:{};color:{};'
-            "padding:4px 10px;border-radius:6px;"
-            'font-size:11px;font-weight:600;white-space:nowrap;">'
-            "{}</span>",
-            background,
-            color,
-            label,
+            '<span class="ka-status ka-status--level-{}">{}</span>', level, label
         )
 
     @admin.display(description="وضعیت بررسی", ordering="review_status")
@@ -441,7 +411,7 @@ class TradeOpportunityAdmin(ModerationModelAdmin):  # type: ignore[type-arg]
         self.message_user(request, f"برای {updated} فرصت درخواست اصلاح ثبت شد.", messages.SUCCESS)
 
     @admin.action(
-        description="مخفی‌کردن فرصت‌ها از سایت",
+        description="مخفی‌کردن فرصت‌ها از سایت",  # noqa: RUF001
         permissions=["moderate"],
     )
     def unpublish_opportunities(self, request, queryset):

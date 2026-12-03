@@ -1,4 +1,5 @@
 from django import forms
+from django.db import transaction
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.forms import ActionForm
@@ -26,6 +27,13 @@ class KarfansaModelAdmin(ModelAdmin):
         request.management_actor = request.user  # type: ignore[attr-defined]
         audit_management(request, "admin.delete", obj=obj)
         super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        request.management_actor = request.user  # type: ignore[attr-defined]
+        with transaction.atomic():
+            for obj in queryset.iterator():
+                audit_management(request, "admin.delete", obj=obj)
+            super().delete_queryset(request, queryset)
 
 
 KarfansaTabularInline = TabularInline

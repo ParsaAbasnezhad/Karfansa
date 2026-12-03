@@ -76,8 +76,8 @@ UNFOLD = {
             "600": "#1D4ED8",
             "700": "#1E40AF",
             "800": "#1E3A8A",
-            "900": "#0F172A",
-            "950": "#0B1220",
+            "900": "#172554",
+            "950": "#0B1B45",
         },
     },
     "SIDEBAR": {
@@ -88,9 +88,13 @@ UNFOLD = {
 }
 
 AUTH_USER_MODEL = "accounts.User"
+LOGIN_REDIRECT_URL = "/admin/"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 12}},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]

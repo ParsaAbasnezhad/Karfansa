@@ -1,11 +1,11 @@
 from django import forms
 from django.contrib import admin, messages
-from django.contrib.admin.helpers import ActionForm
 from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from unfold.forms import ActionForm
 
 from apps.core.admin import (
     KarfansaModelAdmin,
@@ -169,7 +169,7 @@ class OrganizationAdmin(ModerationModelAdmin):
                 )
             },
         ),
-        ("زمان‌ها", {"fields": ("id", "created_at", "updated_at")}),
+        ("زمان‌ها", {"fields": ("id", "created_at", "updated_at")}),  # noqa: RUF001
     )
 
     @admin.display(description="وضعیت بررسی", ordering="verification_status")
@@ -267,6 +267,9 @@ class VerificationDocumentAdmin(KarfansaModelAdmin):  # type: ignore[type-arg]
     list_select_related = ("content_type", "uploaded_by", "reviewer")
     date_hierarchy = "created_at"
 
+    def has_moderate_permission(self, request):
+        return request.user.has_perm("organizations.moderate_organization")
+
     def _decide(self, request, queryset, status, reason=""):
         if not request.user.has_perm("organizations.moderate_organization"):
             self.message_user(request, "مجوز بررسی مدارک را ندارید.", level=messages.ERROR)
@@ -281,11 +284,11 @@ class VerificationDocumentAdmin(KarfansaModelAdmin):  # type: ignore[type-arg]
             audit(request.user, "document.review", document, status=status, reason=reason)
         self.message_user(request, f"{count} مدرک بررسی شد.")
 
-    @admin.action(description="تأیید مدارک انتخاب‌شده")
+    @admin.action(description="تأیید مدارک انتخاب‌شده", permissions=["moderate"])
     def approve_documents(self, request, queryset):
         self._decide(request, queryset, DocumentReviewStatus.APPROVED)
 
-    @admin.action(description="رد مدارک انتخاب‌شده")
+    @admin.action(description="رد مدارک انتخاب‌شده", permissions=["moderate"])
     def reject_documents(self, request, queryset):
         reason = request.POST.get("rejection_reason", "").strip()
         if not reason:

@@ -1,6 +1,5 @@
 from django import forms
 from django.contrib import admin
-from django.contrib.admin.helpers import ActionForm
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
@@ -8,6 +7,7 @@ from django.forms.models import BaseInlineFormSet
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.urls import path, reverse
 from django.utils.html import format_html
+from unfold.forms import ActionForm
 
 from apps.core.admin import KarfansaModelAdmin, KarfansaTabularInline, image_preview
 from apps.core.errors import ApiError
@@ -174,7 +174,7 @@ class TransportCompanyImageInline(KarfansaTabularInline):
 
     @admin.display(description="پیش‌نمایش")
     def preview(self, obj: TransportCompanyImage) -> str:
-        if not obj or not obj.pk:
+        if not obj or obj._state.adding or not obj.image:
             return "—"
         url = reverse(
             "admin:transportation_transportcompanyimage_preview",
@@ -216,6 +216,7 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
         "suspend_companies",
         "reactivate_companies",
     )
+
     list_display = (
         "logo_thumb",
         "name",
@@ -388,7 +389,7 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
                 )
             },
         ),
-        ("زمان‌ها", {"fields": ("id", "created_at", "updated_at")}),
+        ("زمان‌ها", {"fields": ("id", "created_at", "updated_at")}),  # noqa: RUF001
     )
 
     @admin.display(description="لوگو")
@@ -439,13 +440,16 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
     @admin.display(description="نوع حقوقی و سال تأسیس")
     def organization_legal_summary(self, obj: TransportCompany) -> str:
         if not obj.organization_id:
-            return "هویت حقوقی سازمانی پیوند نخورده است."  # noqa: RUF001
+            return "هویت حقوقی سازمانی پیوند نخورده است."
         organization = obj.organization
         established = organization.established_at.year if organization.established_at else "—"
         legal_type = (
             organization.get_legal_entity_type_display() or organization.legal_entity_type or "—"
         )
         return f"{legal_type} · {established}"
+
+    def has_moderate_permission(self, request):
+        return request.user.has_perm("transportation.moderate_transportcompany")
 
     def get_readonly_fields(self, request, obj=None):
         base = tuple(super().get_readonly_fields(request, obj))
@@ -562,11 +566,11 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
         if count:
             self.message_user(request, f"{count} پرونده بررسی شد.")
 
-    @admin.action(description="تأیید درخواست‌های انتخاب‌شده")
+    @admin.action(description="تأیید درخواست‌های انتخاب‌شده", permissions=["moderate"])
     def approve_applications(self, request, queryset):
         self._decide(request, queryset, "approved")
 
-    @admin.action(description="رد درخواست‌های انتخاب‌شده")
+    @admin.action(description="رد درخواست‌های انتخاب‌شده", permissions=["moderate"])
     def reject_applications(self, request, queryset):
         reason = request.POST.get("decision_reason", "").strip()
         if not reason:
@@ -574,11 +578,13 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
             return
         self._decide(request, queryset, "rejected", reason)
 
-    @admin.action(description="تعلیق شرکت‌های انتخاب‌شده")
+    @admin.action(description="تعلیق شرکت‌های انتخاب‌شده", permissions=["moderate"])
     def suspend_companies(self, request, queryset):
         self._decide(request, queryset, "suspended", request.POST.get("decision_reason", ""))
 
-    @admin.action(description="بازگشایی شرکت‌های انتخاب‌شده برای بررسی مجدد")
+    @admin.action(
+        description="بازگشایی شرکت‌های انتخاب‌شده برای بررسی مجدد", permissions=["moderate"]
+    )
     def reactivate_companies(self, request, queryset):
         if not request.user.has_perm("transportation.moderate_transportcompany"):
             self.message_user(request, "مجوز بررسی شرکت حمل‌ونقل را ندارید.", level="error")
@@ -643,7 +649,7 @@ class TransportCompanyImageAdmin(KarfansaModelAdmin):
 
     @admin.display(description="پیش‌نمایش")
     def preview(self, obj: TransportCompanyImage) -> str:
-        if not obj or not obj.pk:
+        if not obj or obj._state.adding or not obj.image:
             return "—"
         url = reverse(
             "admin:transportation_transportcompanyimage_preview",
@@ -673,7 +679,7 @@ class TransportCompanyImageAdmin(KarfansaModelAdmin):
         ):
             return HttpResponseForbidden()
         image = self.get_object(request, object_id)
-        if image is None:
+        if image is None or not image.image:
             raise Http404
         audit(request.user, "transport.gallery_admin_preview", image)
         response = FileResponse(image.image.open("rb"), content_type="image/webp")
