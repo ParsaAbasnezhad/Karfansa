@@ -434,7 +434,7 @@ export function OpportunityForm({
     })
   }
   return (
-    <form onSubmit={submit}>
+    <form className="bos-opportunity-form" onSubmit={submit}>
       <h3>فرصت تازه</h3>
       <label>
         عنوان

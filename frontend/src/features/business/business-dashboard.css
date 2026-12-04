@@ -802,7 +802,8 @@
 .bos-workspace > .bos-listings-panel,
 .bos-workspace > .bos-trade-panel,
 .bos-workspace > .bos-inquiries-panel,
-.bos-workspace > .bos-timeline-panel {
+.bos-workspace > .bos-timeline-panel,
+.bos-workspace > .bos-transport-overview {
   grid-column: span 6;
 }
 .bos-panel-heading {
@@ -1981,6 +1982,113 @@
 .bos-transport-links a, .bos-transport-links button { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; min-height: 42px; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--fg-soft); text-decoration: none; font: inherit; font-size: .82rem; cursor: pointer; text-align: right; }
 .bos-transport-links a:hover, .bos-transport-links button:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-tint); }
 .bos-transport-links svg { width: 1rem; height: 1rem; flex: none; }
+
+.bos-transport-overview {
+  min-width: 0;
+}
+.bos-transport-overview .bos-profile-state {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.bos-transport-overview .bos-profile-score,
+.bos-transport-overview .bos-profile-state > span {
+  min-width: 0;
+}
+.bos-transport-overview .bos-profile-state > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.bos-transport-overview .bos-checklist li {
+  min-width: 0;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.bos-transport-overview .bos-inline-action {
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.bos-content .bos-opportunity-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.bos-content .bos-opportunity-form h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+  font-size: 16px;
+  font-weight: 800;
+}
+.bos-content .bos-opportunity-form label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--fg-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+.bos-content .bos-opportunity-form label:has(textarea) {
+  grid-column: 1 / -1;
+}
+.bos-content .bos-opportunity-form input,
+.bos-content .bos-opportunity-form select,
+.bos-content .bos-opportunity-form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+}
+.bos-content .bos-opportunity-form textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+.bos-content .bos-opportunity-form input:focus,
+.bos-content .bos-opportunity-form select:focus,
+.bos-content .bos-opportunity-form textarea:focus {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue-soft);
+}
+.bos-content .bos-opportunity-form .biz-button {
+  justify-self: start;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px solid var(--blue);
+  border-radius: 9px;
+  background: var(--blue);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.bos-content .bos-opportunity-form .biz-button:hover:not(:disabled) {
+  background: var(--blue-hover);
+}
+.bos-content .bos-opportunity-form .biz-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+@media (max-width: 520px) {
+  .bos-content .bos-opportunity-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bos-content .bos-opportunity-form h3,
+  .bos-content .bos-opportunity-form label:has(textarea) {
+    grid-column: 1;
+  }
+}
 
 .bos-registration-entries {
   display: grid;
