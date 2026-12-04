@@ -1,6 +1,8 @@
 from django.contrib import admin
+from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.utils.html import format_html
 
@@ -8,6 +10,27 @@ from apps.core.admin import KarfansaModelAdmin
 from apps.management.admin_security import prevent_privilege_escalation
 
 from .models import User
+
+
+class ProtectedGroupAdmin(DjangoGroupAdmin):
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+
+admin.site.unregister(Group)
+admin.site.register(Group, ProtectedGroupAdmin)
 
 
 class AccountCreationForm(UserCreationForm):
@@ -73,7 +96,7 @@ class AccountAdmin(KarfansaModelAdmin, DjangoUserAdmin):
     def get_readonly_fields(self, request, obj=None):
         readonly = list(super().get_readonly_fields(request, obj))
         if not request.user.is_superuser:
-            readonly.extend(["is_superuser", "user_permissions"])
+            readonly.extend(["is_staff", "is_superuser", "groups", "user_permissions"])
             if obj is not None and obj.is_superuser:
                 readonly.extend(["is_staff", "is_active", "groups", "password", "email"])
         return list(dict.fromkeys(readonly))

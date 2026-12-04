@@ -19,6 +19,36 @@ const profile = {
 describe('AccountPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('changes the password after confirming the new value', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'false')
+    document.cookie = 'csrftoken=account-password-test; path=/'
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/v1/auth/me')) return { ok: true, status: 200, json: async () => ({
+        ...profile, first_name: 'سارا', last_name: 'احمدی', province_id: 1, city_id: 10,
+      }) }
+      if (url.endsWith('/v1/business/identities')) return { ok: true, status: 200, json: async () => ({
+        identities: [], active: null,
+      }) }
+      if (url.endsWith('/v1/auth/password-change') && init?.method === 'POST') return {
+        ok: true, status: 200, json: async () => ({ message: 'گذرواژه تغییر کرد.' }),
+      }
+      return { ok: true, status: 200, json: async () => [] }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<AccountPage />)
+    expect(await screen.findByRole('heading', { name: 'تغییر گذرواژه' })).toBeVisible()
+    await userEvent.type(screen.getByLabelText('گذرواژه فعلی'), 'OldPassword123!')
+    await userEvent.type(screen.getByLabelText('گذرواژه جدید'), 'NewPassword123!')
+    await userEvent.type(screen.getByLabelText('تکرار گذرواژه جدید'), 'NewPassword123!')
+    await userEvent.click(screen.getByRole('button', { name: 'تغییر گذرواژه' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/auth/password-change',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({
+        current_password: 'OldPassword123!', new_password: 'NewPassword123!',
+      }) }),
+    ))
+  }, 15000)
+
   it('shows member details and saves profile completion', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
     document.cookie = 'csrftoken=account-test-token; path=/'

@@ -14,13 +14,17 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from PIL import Image
 
+from apps.accounts.models import User
 from apps.core.errors import ApiError
 from apps.geography.models import City, Country, Province
 from apps.organizations.audit import audit
 from apps.organizations.models import (
     DocumentReviewStatus,
     DocumentType,
+    MemberRole,
+    MembershipStatus,
     Organization,
+    OrganizationType,
     VerificationDocument,
 )
 from apps.transportation.models import (
@@ -261,9 +265,43 @@ def _apply_data(company: TransportCompany, org: Organization, data: dict[str, An
 
 
 @transaction.atomic
+def start_registration(actor: User, name: str) -> tuple[TransportCompany, bool]:
+    """Create a transport identity and profile together, or resume the same draft."""
+    from apps.organizations.business import create_organization
+
+    name = name.strip()
+    if len(name) < 2:
+        raise ApiError("نام رسمی شرکت باید دست‌کم ۲ نویسه باشد.")
+    User.objects.select_for_update().get(pk=actor.pk)
+    owned = Organization.objects.filter(
+        memberships__user=actor,
+        memberships__role=MemberRole.OWNER,
+        memberships__status=MembershipStatus.ACTIVE,
+        name__iexact=name,
+        organization_type=OrganizationType.TRANSPORTATION,
+    ).order_by("created_at")
+    for organization in owned.select_related("transport_company"):
+        if organization.verification_status == "suspended":
+            raise ApiError("این شرکت تعلیق شده است و ثبت دوباره آن مجاز نیست.", status_code=403)
+        try:
+            profile = organization.transport_company
+        except TransportCompany.DoesNotExist:
+            return create_draft(organization, actor), True
+        if profile.registration_status == "suspended":
+            raise ApiError("پروفایل حمل‌ونقل این شرکت تعلیق شده است.", status_code=403)
+        return profile, False
+    organization = create_organization(
+        actor, {"name": name, "organization_type": OrganizationType.TRANSPORTATION}
+    )
+    return create_draft(organization, actor), True
+
+
+@transaction.atomic
 def create_draft(org: Organization, actor: Any) -> TransportCompany:
     org = Organization.objects.select_for_update().get(pk=org.pk)
-    if not org.is_active or org.verification_status == "suspended":
+    if org.verification_status == "suspended" or (
+        org.verification_status == "verified" and not org.is_active
+    ):
         raise ApiError("شرکت تعلیق‌شده قابل ثبت نیست.", status_code=403)
     if TransportCompany.objects.filter(organization=org).exists():
         raise ApiError("پروفایل حمل‌ونقل این شرکت قبلاً ثبت شده است.", status_code=409)
@@ -284,8 +322,12 @@ def update_draft(company: TransportCompany, actor: Any, data: dict[str, Any]) ->
     org = Organization.objects.select_for_update().get(pk=company.organization_id)
     if "license_number" in data:
         data["activity_license_number"] = data.pop("license_number")
-    if company.registration_status == "suspended" or not org.is_active:
+    if company.registration_status == "suspended" or org.verification_status == "suspended" or (
+        org.verification_status == "verified" and not org.is_active
+    ):
         raise ApiError("پروفایل تعلیق‌شده قابل ویرایش نیست.", status_code=403)
+    if org.verification_status == "pending_review":
+        raise ApiError("اطلاعات حقوقی شرکت در حال بررسی است.", status_code=409)
     _ensure_editable(company)
     unknown = set(data) - (
         ORG_FIELDS
@@ -457,6 +499,11 @@ def submit(company: TransportCompany, actor: Any) -> TransportCompany:
         .select_related("organization")
         .get(pk=company.pk)
     )
+    org = Organization.objects.select_for_update().get(pk=company.organization_id)
+    if org.verification_status == "suspended" or (
+        org.verification_status == "verified" and not org.is_active
+    ):
+        raise ApiError("شرکت تعلیق‌شده یا غیرفعال قابل ارسال نیست.", status_code=403)
     if company.registration_status == "suspended":
         raise ApiError("شرکت تعلیق‌شده قابل ارسال نیست.", status_code=403)
     if company.registration_status == "pending_review":
@@ -518,6 +565,8 @@ def review(
         ):
             raise ValidationError("مدارک لازم باید تأیید شوند.")
         org = Organization.objects.select_for_update().get(pk=company.organization_id)
+        if org.verification_status == "suspended":
+            raise ValidationError("ابتدا تعلیق هویت حقوقی شرکت را بررسی و بازگشایی کنید.")
         if org.verification_status != "verified":
             if not reviewer.has_perm("organizations.moderate_organization"):
                 raise ValidationError("مجوز تأیید هویت حقوقی شرکت را ندارید.")
@@ -578,6 +627,8 @@ def review(
         )
         company.is_verified = True
         company.is_active = True
+    elif status == "rejected" and company.registration_status != "pending_review":
+        raise ValidationError("فقط درخواست در انتظار بررسی قابل رد است.")
     elif status == "suspended":
         company.is_active = False
         company.is_verified = False

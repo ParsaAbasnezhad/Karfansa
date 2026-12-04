@@ -130,6 +130,7 @@ export function AccountPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const [profileError, setProfileError] = useState('')
+  const [passwordError, setPasswordError] = useState('')
   const [profileEditing, setProfileEditing] = useState(false)
   const [intentOpen, setIntentOpen] = useState(false)
   const [provinceSelection, setProvinceSelection] = useState<string>()
@@ -219,6 +220,37 @@ export function AccountPage() {
       toast(cause instanceof Error ? cause.message : 'خروج از حساب انجام نشد.')
     },
   })
+
+  const changePassword = useMutation({
+    mutationFn: (passwords: { current_password: string; new_password: string }) =>
+      apiPost<{ message: string }>('/v1/auth/password-change', passwords),
+    onError: (cause) => {
+      setPasswordError(cause instanceof Error ? cause.message : 'تغییر گذرواژه انجام نشد.')
+    },
+  })
+
+  const submitPassword = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (changePassword.isPending) return
+    setPasswordError('')
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const newPassword = String(form.get('new_password') ?? '')
+    if (newPassword !== form.get('new_password_confirmation')) {
+      setPasswordError('گذرواژه جدید و تکرار آن یکسان نیستند.')
+      return
+    }
+    changePassword.mutate(
+      {
+        current_password: String(form.get('current_password') ?? ''),
+        new_password: newPassword,
+      },
+      { onSuccess: ({ message }) => {
+        formElement.reset()
+        toast(message)
+      } },
+    )
+  }
 
   const submitProfile = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -624,6 +656,34 @@ export function AccountPage() {
               </form>
             </section>
           )}
+
+          <section className="account-panel management-card" aria-labelledby="account-password-title">
+            <div className="account-panel-heading">
+              <span className="account-panel-icon"><Icon name="shield-check" /></span>
+              <div>
+                <h2 id="account-password-title">تغییر گذرواژه</h2>
+                <p>برای امنیت حساب، گذرواژه فعلی را وارد کنید و یک گذرواژه تازه بسازید.</p>
+              </div>
+            </div>
+            <form className="account-profile-form" onSubmit={submitPassword}>
+              <label>
+                گذرواژه فعلی
+                <input name="current_password" type="password" autoComplete="current-password" required />
+              </label>
+              <label>
+                گذرواژه جدید
+                <input name="new_password" type="password" autoComplete="new-password" minLength={12} required />
+              </label>
+              <label>
+                تکرار گذرواژه جدید
+                <input name="new_password_confirmation" type="password" autoComplete="new-password" minLength={12} required />
+              </label>
+              {passwordError && <p className="account-form-error" role="alert">{passwordError}</p>}
+              <button className="account-primary-button management-button" type="submit" disabled={changePassword.isPending}>
+                {changePassword.isPending ? 'در حال تغییر…' : 'تغییر گذرواژه'}
+              </button>
+            </form>
+          </section>
 
           <div className="account-lower-grid">
             <section

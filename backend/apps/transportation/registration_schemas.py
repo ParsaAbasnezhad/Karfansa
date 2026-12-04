@@ -51,6 +51,10 @@ class TransportDraftIn(Schema):
     warehousing_services: bool | None = None
 
 
+class TransportStartIn(Schema):
+    name: str = Field(min_length=2, max_length=200)
+
+
 class TransportCompletionOut(Schema):
     percentage: int
     missing: list[str]

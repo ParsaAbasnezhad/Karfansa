@@ -41,6 +41,7 @@ def create_contact_message(
         raise ApiError(
             "تعداد پیام‌ها زیاد است. کمی بعد دوباره تلاش کنید.",  # noqa: RUF001
             status_code=429,
+            retry_after=3600,
         )
 
     user = request.user if request.user.is_authenticated else None

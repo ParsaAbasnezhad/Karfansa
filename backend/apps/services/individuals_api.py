@@ -16,8 +16,9 @@ router = Router()
 
 def _public_individuals() -> QuerySet[SellerProfile]:
     return (
-        SellerProfile.objects.filter(is_public=True)
-        .exclude(verification_status=VerificationStatus.SUSPENDED)
+        SellerProfile.objects.filter(
+            is_public=True, verification_status=VerificationStatus.VERIFIED
+        )
         .select_related("province", "city")
         .annotate(
             listings_count=Count(

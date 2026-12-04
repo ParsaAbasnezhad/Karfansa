@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { renderWithProviders } from '@/test/render'
 import { TransportRegistrationWizard } from './TransportRegistrationWizard'
 
@@ -16,12 +17,12 @@ const user = {
   city_name: null,
 }
 
-function installFetch() {
+function installFetch(identities: unknown = { identities: [], active: null }) {
   const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     const url = String(input)
     let data: unknown
     if (url.endsWith('/v1/auth/me')) data = user
-    else if (url.endsWith('/v1/business/identities')) data = { identities: [], active: null }
+    else if (url.endsWith('/v1/business/identities')) data = identities
     else if (url.includes('/v1/geography/countries/'))
       data = [{ id: 1, iso2: 'IR', name_fa: 'ایران' }]
     else if (url.includes('/v1/geography/provinces/')) data = [{ id: 11, name_fa: 'تهران' }]
@@ -130,4 +131,80 @@ describe('transport registration wizard', () => {
       expect(screen.getByRole('button', { name: /ارسال برای بررسی/ })).toBeDisabled(),
     )
   })
+
+  it('starts a new registration when the active company is suspended', async () => {
+    const suspended = {
+      kind: 'organization', id: 'suspended-org', role: 'owner', label: 'شرکت معلق',
+      verification_status: 'suspended', is_active_context: true,
+    }
+    const fetchMock = installFetch({ identities: [suspended], active: suspended })
+    renderWithProviders(<TransportRegistrationWizard />, {
+      route: '/business/transportation/register?step=0',
+    })
+    expect(await screen.findByDisplayValue('new')).toBeChecked()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/my-profile/'))).toBe(false)
+    expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/v1/business/identity') && (init as RequestInit | undefined)?.method === 'POST',
+    )).toBe(false)
+  }, 15000)
+
+  it('creates a new transportation draft through the atomic registration API', async () => {
+    document.cookie = 'csrftoken=transport-start-test; path=/'
+    const draft = {
+      id: 'transport-1', organization_id: 'org-1', name: 'شرکت آزمایشی',
+      status: 'draft', rejection_reason: '', establishment_year: null,
+      completion: { percentage: 5, missing: ['national_id'], can_submit: false },
+    }
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      let data: unknown = []
+      if (url.endsWith('/v1/auth/me')) data = user
+      else if (url.endsWith('/v1/business/identities')) data = { identities: [], active: null }
+      else if (url.endsWith('/v1/transport-companies/registration/')) data = draft
+      else if (url.endsWith('/v1/transport-companies/my-profile/')) data = draft
+      else if (url.endsWith('/v1/transport-companies/my-profile/completion/')) data = draft.completion
+      else if (url.endsWith('/v1/transport-companies/my-profile/documents/')) data = []
+      else if (url.includes('/v1/geography/countries/')) data = [{ id: 1, iso2: 'IR', name_fa: 'ایران' }]
+      else if (url.includes('/v1/geography/provinces/')) data = []
+      else if (url.endsWith('/v1/transport-companies/transport-types/')) data = []
+      else if (url.endsWith('/v1/transport-companies/vehicle-types/')) data = []
+      else if (url.endsWith('/v1/business/identity') && init?.method === 'POST') data = { active: null }
+      else throw new Error(`Unexpected request: ${url}`)
+      return { ok: true, status: 200, json: async () => data }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<TransportRegistrationWizard />, {
+      route: '/business/transportation/register?step=1',
+    })
+    await userEvent.type(await screen.findByRole('textbox', { name: /نام فارسی شرکت/ }), 'شرکت آزمایشی')
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/transport-companies/registration/',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'شرکت آزمایشی' }) }),
+    ), { timeout: 10000 })
+    expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/v1/business/organizations') && (init as RequestInit | undefined)?.method === 'POST',
+    )).toBe(false)
+  }, 20000)
+
+  it('restores the visible step when browser history moves back', async () => {
+    function HistoryControls() {
+      const location = useLocation()
+      const navigate = useNavigate()
+      return <>
+        <output data-testid="wizard-location">{location.search}</output>
+        <button type="button" onClick={() => navigate(-1)}>History back</button>
+      </>
+    }
+    installFetch()
+    renderWithProviders(<><TransportRegistrationWizard /><HistoryControls /></>, {
+      route: '/business/transportation/register?step=0',
+    })
+    expect(await screen.findByRole('heading', { name: 'نوع کسب‌وکار' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: /اطلاعات حقوقی/ }))
+    expect(screen.getByTestId('wizard-location')).toHaveTextContent('step=1')
+    expect(screen.getByRole('heading', { name: 'اطلاعات حقوقی' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'History back' }))
+    expect(screen.getByTestId('wizard-location')).toHaveTextContent('step=0')
+    expect(screen.getByRole('heading', { name: 'نوع کسب‌وکار' })).toBeVisible()
+  }, 15000)
 })

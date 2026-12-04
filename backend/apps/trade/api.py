@@ -12,8 +12,17 @@ from ninja.decorators import decorate_view
 from ninja.errors import HttpError
 
 from apps.core.errors import ApiError
+from apps.core.verification import VerificationStatus
 from apps.geography.models import City, Province
-from apps.organizations.models import Industry, IndustryCategory, Organization, Product
+from apps.organizations.models import (
+    PUBLISH_ROLES,
+    Industry,
+    IndustryCategory,
+    MembershipStatus,
+    Organization,
+    OrganizationMember,
+    Product,
+)
 
 from . import selectors
 from .models import OpportunityReviewStatus, OpportunityType, TradeOpportunity
@@ -92,9 +101,16 @@ def opportunity_data(item: TradeOpportunity) -> dict[str, object]:
 def opportunity_options(request: HttpRequest) -> dict[str, object]:
     companies: QuerySet[Organization] = Organization.objects.none()
     if request.user.is_authenticated:
+        eligible_ids = OrganizationMember.objects.filter(
+            user=request.user,
+            status=MembershipStatus.ACTIVE,
+            role__in=PUBLISH_ROLES,
+        ).values("organization_id")
         companies = Organization.objects.filter(
-            members=request.user,
+            pk__in=eligible_ids,
             is_active=True,
+            is_verified=True,
+            verification_status=VerificationStatus.VERIFIED,
         ).order_by("name")
     return {
         "provinces": Province.objects.filter(
@@ -345,10 +361,17 @@ def submit_opportunity(
 
     company = None
     if payload.company_id:
+        eligible_ids = OrganizationMember.objects.filter(
+            user=request.user,
+            status=MembershipStatus.ACTIVE,
+            role__in=PUBLISH_ROLES,
+        ).values("organization_id")
         company = Organization.objects.filter(
             pk=payload.company_id,
-            members=request.user,
+            pk__in=eligible_ids,
             is_active=True,
+            is_verified=True,
+            verification_status=VerificationStatus.VERIFIED,
         ).first()
         if company is None:
             raise ApiError(

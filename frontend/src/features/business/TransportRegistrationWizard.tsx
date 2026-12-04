@@ -25,6 +25,7 @@ type Identity = {
   label: string
   role: string | null
   is_active_context: boolean
+  verification_status?: string
 }
 type Choice = { code: string; name_fa: string }
 type VehicleChoice = { slug: string; name_fa: string; mode_code: string | null }
@@ -81,6 +82,7 @@ type TransportForm = {
 }
 type TransportProfile = TransportForm & {
   id: string
+  organization_id: string
   slug: string
   status: string
   rejection_reason: string
@@ -348,7 +350,7 @@ function MultiChoice({
 
 export function TransportRegistrationWizard() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const { data: user, isPending: authPending } = useAuth()
   const identities = useQuery({
@@ -363,13 +365,23 @@ export function TransportRegistrationWizard() {
   })
   const activeOrganization =
     identities.data?.active?.kind === 'organization' &&
-    ['owner', 'admin'].includes(identities.data.active.role || '')
+    ['owner', 'admin'].includes(identities.data.active.role || '') &&
+    identities.data.active.verification_status !== 'suspended'
       ? identities.data.active
       : null
   const [selection, setSelection] = useState<string>('')
-  const [step, setStep] = useState(() =>
-    Math.min(7, Math.max(0, Number(searchParams.get('step')) || 0)),
-  )
+  const requestedStep = Number(searchParams.get('step'))
+  const step = Number.isInteger(requestedStep)
+    ? Math.min(steps.length - 1, Math.max(0, requestedStep))
+    : 0
+  const setStep = (next: number | ((current: number) => number)) => {
+    const value = typeof next === 'function' ? next(step) : next
+    setSearchParams((current) => {
+      const updated = new URLSearchParams(current)
+      updated.set('step', String(Math.min(steps.length - 1, Math.max(0, value))))
+      return updated
+    })
+  }
   const [form, setForm] = useState<TransportForm>({ ...emptyForm })
   const [profile, setProfile] = useState<TransportProfile | null>(null)
   const [completion, setCompletion] = useState<Completion | null>(null)
@@ -386,6 +398,9 @@ export function TransportRegistrationWizard() {
   const [emailCode, setEmailCode] = useState('')
   const saving = useRef<Promise<void> | null>(null)
   const profileRef = useRef<TransportProfile | null>(null)
+  const createdOrganizationId = useRef('')
+  const submitting = useRef(false)
+  const lastAutoSaveFailure = useRef(-1)
   const draftVersion = useRef(0)
   useEffect(() => {
     // Earlier versions stored legal identity fields in localStorage. Remove that
@@ -526,16 +541,18 @@ export function TransportRegistrationWizard() {
       try {
         if (effectiveSelection === 'new' && !profileRef.current) {
           if (snapshot.name.trim().length < 2) return
-          const created = await apiPost<{ id: string }>('/v1/business/organizations', {
+          const created = await apiPost<TransportProfile>(`${base}/registration/`, {
             name: snapshot.name.trim(),
-            organization_type: 'transportation',
           })
-          createdId = created.id
+          createdId = created.organization_id
+          createdOrganizationId.current = createdId
+          profileRef.current = created
+          setProfile(created)
         }
-        const targetOrganizationId = createdId || selectedId
+        const targetOrganizationId = createdId || selectedId || createdOrganizationId.current
         if (
           targetOrganizationId &&
-          (createdId || activeOrganization?.id !== targetOrganizationId)
+          !createdId && activeOrganization?.id !== targetOrganizationId
         ) {
           await apiPost('/v1/business/identity', {
             kind: 'organization',
@@ -562,14 +579,15 @@ export function TransportRegistrationWizard() {
         }
         await apiPatch(`${base}/my-profile/`, payload)
         await refresh()
-        if (createdId) {
-          setSelection(createdId)
+        if (targetOrganizationId && effectiveSelection === 'new') {
+          setSelection(targetOrganizationId)
           await queryClient.invalidateQueries({ queryKey: ['business'] })
         }
         if (version === draftVersion.current) setDirty(false)
         setProblem('')
         setNotice('پیش‌نویس ذخیره شد.')
       } catch (error) {
+        lastAutoSaveFailure.current = version
         setProblem(errorMessage(error))
         throw error
       } finally {
@@ -585,14 +603,15 @@ export function TransportRegistrationWizard() {
   }
 
   useEffect(() => {
-    if (!dirty || loading) return
+    if (!dirty || loading || lastAutoSaveFailure.current === draftVersion.current) return
+    if (effectiveSelection === 'new' && !profileRef.current && form.name.trim().length < 2) return
     const timer = window.setTimeout(() => {
       void persist(form).catch(() => undefined)
     }, 1300)
     return () => window.clearTimeout(timer)
     // `persist` intentionally uses the latest form snapshot and serializes active saves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, dirty, loading, busy])
+  }, [form, dirty, loading, busy, effectiveSelection])
 
   const saveNow = async () => {
     if (!dirty) return
@@ -762,6 +781,8 @@ export function TransportRegistrationWizard() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (submitting.current) return
+    submitting.current = true
     try {
       await saveNow()
       const status = await apiGet<Completion>(`${base}/my-profile/completion/`)
@@ -780,6 +801,7 @@ export function TransportRegistrationWizard() {
       setProblem(errorMessage(error))
     } finally {
       setBusy(false)
+      submitting.current = false
     }
   }
 
@@ -923,7 +945,8 @@ export function TransportRegistrationWizard() {
                       .filter(
                         (item) =>
                           item.kind === 'organization' &&
-                          ['owner', 'admin'].includes(item.role || ''),
+                          ['owner', 'admin'].includes(item.role || '') &&
+                          item.verification_status !== 'suspended',
                       )
                       .map((item) => (
                         <label key={item.id} className="tr-org-card">
@@ -936,6 +959,7 @@ export function TransportRegistrationWizard() {
                               setSelection(item.id)
                               setProfile(null)
                               profileRef.current = null
+                              createdOrganizationId.current = ''
                               setCompletion(null)
                               setDirty(false)
                               setProblem('')
@@ -956,6 +980,7 @@ export function TransportRegistrationWizard() {
                           setForm({ ...emptyForm })
                           setProfile(null)
                           profileRef.current = null
+                          createdOrganizationId.current = ''
                           setCompletion(null)
                           setDirty(false)
                         }}

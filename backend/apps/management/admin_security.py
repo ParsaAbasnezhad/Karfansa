@@ -14,11 +14,15 @@ def admin_login_rate_limit(request: HttpRequest, *, limit: int = 8, seconds: int
     """Return True when the request is allowed; False when throttled."""
     ip = client_ip(request) or "unknown"
     key = f"admin:login:throttle:{ip}"
-    hits = cache.get(key, 0)
-    if hits >= limit:
-        return False
-    cache.set(key, hits + 1, timeout=seconds)
-    return True
+    for _ in range(3):
+        if cache.add(key, 1, timeout=seconds):
+            return True
+        try:
+            return int(cache.incr(key)) <= limit
+        except ValueError:
+            # The key expired between add and increment.
+            continue
+    raise RuntimeError("Could not increment admin login rate counter")
 
 
 class AdminLoginThrottleMiddleware(MiddlewareMixin):
@@ -37,13 +41,16 @@ class AdminLoginThrottleMiddleware(MiddlewareMixin):
 
 
 def prevent_privilege_escalation(request: HttpRequest, obj, cleaned_data: dict) -> None:
-    """Block delegated admins from creating/altering superusers or elevating themselves."""
+    """Block delegated admins from granting staff or superuser access."""
     actor = request.user
     if actor.is_superuser:
         return
 
     if obj is not None and getattr(obj, "is_superuser", False):
         raise PermissionDenied("Delegated administrators cannot modify superusers.")
+
+    if cleaned_data.get("is_staff") and (obj is None or not obj.is_staff):
+        raise PermissionDenied("Delegated administrators cannot grant staff access.")
 
     if cleaned_data.get("is_superuser"):
         raise PermissionDenied("Delegated administrators cannot grant superuser access.")

@@ -16,7 +16,7 @@ from apps.core.admin import (
 )
 
 from .audit import audit
-from .business import staff_decide_organization
+from .business import staff_decide_organization, staff_reopen_organization
 from .models import (
     BusinessAuditLog,
     DocumentReviewStatus,
@@ -99,7 +99,12 @@ class OrganizationAdmin(ModerationModelAdmin):
         "reviewed_at",
         "reviewed_by",
     )
-    actions = ("approve_organizations", "reject_organizations", "suspend_organizations")
+    actions = (
+        "approve_organizations",
+        "reject_organizations",
+        "suspend_organizations",
+        "reopen_organizations",
+    )
     inlines = []  # replaced after the inline class is defined
     fieldsets = (
         (
@@ -208,6 +213,24 @@ class OrganizationAdmin(ModerationModelAdmin):
     @admin.action(description="تعلیق شرکت‌های انتخاب‌شده", permissions=["moderate"])
     def suspend_organizations(self, request, queryset) -> None:  # type: ignore[no-untyped-def]
         self._decide(request, queryset, "suspended")
+
+    @admin.action(
+        description="بازگشایی شرکت‌های تعلیق‌شده برای بررسی دوباره", permissions=["moderate"]
+    )
+    def reopen_organizations(self, request, queryset) -> None:  # type: ignore[no-untyped-def]
+        changed = failed = 0
+        for organization in queryset:
+            try:
+                staff_reopen_organization(request.user, organization)
+            except ValidationError:
+                failed += 1
+                continue
+            changed += 1
+        self.message_user(
+            request,
+            f"{changed} شرکت بازگشایی شد؛ {failed} مورد به دلیل وضعیت یا مجوز نامعتبر تغییر نکرد.",
+            messages.WARNING if failed else messages.SUCCESS,
+        )
 
     def _decide(self, request, queryset, status: str, reason: str = "") -> None:  # type: ignore[no-untyped-def]
         changed = failed = 0

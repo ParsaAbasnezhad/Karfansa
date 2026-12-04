@@ -591,6 +591,13 @@ class TransportCompanyAdmin(KarfansaModelAdmin):
             return
         count = 0
         for company in queryset.filter(registration_status="suspended"):
+            if company.organization_id and company.organization.verification_status == "suspended":
+                self.message_user(
+                    request,
+                    f"{company.name}: ابتدا تعلیق هویت حقوقی شرکت را بازگشایی کنید.",
+                    level="error",
+                )
+                continue
             company.registration_status = "rejected"
             company.is_active = True
             company.is_verified = False

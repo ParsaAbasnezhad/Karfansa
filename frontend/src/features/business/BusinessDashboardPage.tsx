@@ -223,7 +223,7 @@ export function BusinessDashboardPage() {
     queryFn: ({ signal }) =>
       apiGet<{ percentage: number; missing: string[]; can_submit: boolean }>(
         '/v1/transport-companies/my-profile/completion/', undefined, signal,
-      ).catch(() => null),
+      ),
     enabled: Boolean(data?.kind === 'organization' && data.transportation_company_id),
     retry: false,
   })
@@ -232,7 +232,7 @@ export function BusinessDashboardPage() {
     queryFn: ({ signal }) =>
       apiGet<{ status: string; slug: string; rejection_reason: string }>(
         '/v1/transport-companies/my-profile/', undefined, signal,
-      ).catch(() => null),
+      ),
     enabled: Boolean(data?.kind === 'organization' && data.transportation_company_id),
     retry: false,
   })
@@ -388,6 +388,31 @@ export function BusinessDashboardPage() {
           <BusinessIcon name="warning" />
           <h1>داشبورد در دسترس نیست</h1>
           <p>{messageFrom(identities.error ?? dashboard.error)}</p>
+          {identities.data && identities.data.identities.length > 1 && (
+            <label className="bos-identity">
+              <span>انتخاب هویت دیگر</span>
+              <select
+                aria-label="انتخاب هویت دیگر"
+                value=""
+                disabled={switchIdentity.isPending}
+                onChange={(event) => {
+                  const next = identities.data?.identities.find(
+                    (item) => `${item.kind}:${item.id}` === event.target.value,
+                  )
+                  if (next) switchIdentity.mutate(next)
+                }}
+              >
+                <option value="">انتخاب کنید</option>
+                {identities.data.identities
+                  .filter((item) => `${item.kind}:${item.id}` !== identityKey)
+                  .map((item) => (
+                    <option key={`${item.kind}:${item.id}`} value={`${item.kind}:${item.id}`}>
+                      {item.label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
           <button
             className="bos-primary"
             type="button"
@@ -398,6 +423,8 @@ export function BusinessDashboardPage() {
           >
             تلاش دوباره
           </button>
+          <Link to="/account">حساب شخصی</Link>
+          <RegistrationEntryLinks />
         </div>
       </div>
     )
@@ -443,7 +470,9 @@ export function BusinessDashboardPage() {
           ? `وضعیت بررسی و مدارک ${data.label || 'هویت فعال'} را دنبال کنید.`
           : `فعالیت‌ها، فرصت‌ها و عملکرد ${data.label || 'کسب‌وکار'} را دنبال کنید.`
   const publicProfilePath =
-    data.kind === 'organization'
+    data.verification_status !== 'verified'
+      ? ''
+      : data.kind === 'organization'
       ? profile.data?.slug
         ? `/companies/${encodeURIComponent(String(profile.data.slug))}`
         : ''
@@ -716,8 +745,11 @@ export function BusinessDashboardPage() {
                               <strong>{transportCompletion.data ? `${formatNumber(transportCompletion.data.percentage)}٪` : '—'}</strong>
                               <span>تکمیل پرونده حمل‌ونقل</span>
                             </div>
-                            <span>{statusLabels[transportProfile.data?.status || ''] || 'در حال دریافت وضعیت'}</span>
+                            <span>{transportProfile.isError ? 'دریافت وضعیت ممکن نشد' : statusLabels[transportProfile.data?.status || ''] || 'در حال دریافت وضعیت'}</span>
                           </div>
+                          {(transportCompletion.isError || transportProfile.isError) && (
+                            <p className="bos-error" role="alert">دریافت وضعیت پرونده حمل‌ونقل ممکن نشد. دوباره تلاش کنید.</p>
+                          )}
                           {transportCompletion.data?.missing.length ? (
                             <ul className="bos-checklist">
                               {transportCompletion.data.missing.slice(0, 4).map((item) => (
@@ -841,14 +873,17 @@ export function BusinessDashboardPage() {
                 {data.transportation_company_id && (
                   <div className="bos-profile-state">
                     <div className="bos-profile-score"><strong>{transportCompletion.data ? `${formatNumber(transportCompletion.data.percentage)}٪` : '—'}</strong><span>تکمیل پرونده</span></div>
-                    <span>{statusLabels[transportProfile.data?.status || ''] || 'در حال دریافت وضعیت'}</span>
+                    <span>{transportProfile.isError ? 'دریافت وضعیت ممکن نشد' : statusLabels[transportProfile.data?.status || ''] || 'در حال دریافت وضعیت'}</span>
                   </div>
+                )}
+                {(transportCompletion.isError || transportProfile.isError) && (
+                  <p className="bos-error" role="alert">دریافت وضعیت پرونده حمل‌ونقل ممکن نشد. دوباره تلاش کنید.</p>
                 )}
                 <div className="bos-transport-links">
                   {[
-                    ['اطلاعات شرکت', 1], ['اطلاعات حقوقی', 1], ['خدمات حمل‌ونقل', 4],
-                    ['مدیریت ناوگان', 4], ['محدوده فعالیت', 4], ['گالری تصاویر', 5],
-                    ['اطلاعات تماس', 3], ['مدارک و احراز هویت', 6], ['تنظیمات', 7],
+                    ['انتخاب شرکت', 0], ['اطلاعات حقوقی', 1], ['مدیر و نماینده', 2],
+                    ['اطلاعات تماس', 3], ['خدمات و ناوگان', 4], ['رسانه‌ها و گالری', 5],
+                    ['مدارک و احراز هویت', 6], ['بازبینی و ارسال', 7],
                   ].map(([label, step]) => <Link key={label} to={`/business/transportation/register?step=${step}`}><BusinessIcon name="arrow-left" />{label}</Link>)}
                   <button type="button" onClick={() => setSection('inquiries')}><BusinessIcon name="inbox" /> درخواست‌های همکاری</button>
                   {data.can_manage_members && <button type="button" onClick={() => setSection('members')}><BusinessIcon name="users" /> اعضای شرکت</button>}

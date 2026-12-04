@@ -40,6 +40,36 @@ const inquiry = (id: number, listingId: number, title: string) => ({
 })
 
 describe('BusinessDashboardPage identity isolation', () => {
+  it('keeps identity switching and registration available when the active dashboard fails', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'false')
+    document.cookie = 'csrftoken=business-test; path=/'
+    const suspended = { ...company, verification_status: 'suspended', is_active_context: true }
+    const other = { ...individual, is_active_context: false }
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/v1/auth/me')) return { ok: true, status: 200, json: async () => ({
+        email: 'owner@example.com', phone: '09120000000', first_name: 'سارا', last_name: 'احمدی',
+      }) }
+      if (url.endsWith('/v1/business/identities')) return { ok: true, status: 200, json: async () => ({
+        identities: [suspended, other], active: suspended,
+      }) }
+      if (url.endsWith('/v1/business/dashboard')) return { ok: false, status: 403, json: async () => ({
+        error: { message: 'شرکت تعلیق‌شده قابل مدیریت نیست.' },
+      }) }
+      if (url.endsWith('/v1/business/identity') && init?.method === 'POST') return {
+        ok: true, status: 200, json: async () => ({ active: other }),
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<BusinessDashboardPage />, { route: '/business' })
+    expect(await screen.findByRole('combobox', { name: 'انتخاب هویت دیگر' })).toBeVisible()
+    expect(screen.getByRole('link', { name: /ثبت شرکت حمل‌ونقل/ })).toBeVisible()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'انتخاب هویت دیگر' }), 'individual:person-1')
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/business/identity',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ kind: 'individual', id: 'person-1' }) }),
+    ))
+  }, 15000)
   it('shows inquiries only for the active identity and refreshes them after a switch', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
     document.cookie = 'csrftoken=business-test; path=/'

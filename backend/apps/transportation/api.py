@@ -1,4 +1,6 @@
+from math import ceil
 from mimetypes import guess_type
+from time import time
 from uuid import UUID
 
 from django.core.cache import cache
@@ -19,6 +21,7 @@ from apps.organizations.access import (
     identity_or_default,
     require_org_role,
     require_user,
+    switch_identity,
 )
 from apps.organizations.models import DocumentReviewStatus, Organization
 
@@ -35,6 +38,7 @@ from .registration_schemas import (
     TransportDocumentOut,
     TransportDraftIn,
     TransportProfileOut,
+    TransportStartIn,
     VehicleLookupOut,
     VerificationCodeIn,
 )
@@ -60,12 +64,16 @@ def _managed_company(request: HttpRequest) -> tuple[TransportCompany, object]:
     if identity is None or identity.organization is None:
         raise ApiError("هویت شرکتی فعال لازم است.", status_code=403)
     organization = identity.organization
-    if not organization.is_active or organization.verification_status == "suspended":
-        raise ApiError("شرکت تعلیق‌شده اجازه مدیریت تصاویر را ندارد.", status_code=403)
     require_org_role(user, organization, PROFILE_ROLES)
-    company = TransportCompany.objects.filter(organization=organization, is_active=True).first()
+    if organization.verification_status == "suspended" or (
+        organization.verification_status == "verified" and not organization.is_active
+    ):
+        raise ApiError("شرکت تعلیق‌شده یا غیرفعال اجازه مدیریت تصاویر را ندارد.", status_code=403)
+    company = TransportCompany.objects.filter(organization=organization).first()
     if company is None:
         raise ApiError("پروفایل حمل‌ونقل پیوندخورده پیدا نشد.", status_code=404)
+    if company.registration_status == "suspended" or not company.is_active:
+        raise ApiError("پروفایل حمل‌ونقل تعلیق‌شده قابل مدیریت نیست.", status_code=403)
     return company, user
 
 
@@ -94,8 +102,14 @@ def _gallery_out(company: TransportCompany) -> ManagedGalleryOut:
 def _check_upload_rate(user_id: object) -> None:
     key = f"transport-gallery-upload:{user_id}"
     cache.add(key, 0, timeout=3600)
+    cache.add(f"{key}:reset_at", time() + 3600, timeout=3600)
     if cache.incr(key) > 20:
-        raise ApiError("تعداد بارگذاری‌ها بیش از حد مجاز است. بعداً تلاش کنید.", status_code=429)  # noqa: RUF001
+        reset_at = cache.get(f"{key}:reset_at", time() + 3600)
+        raise ApiError(
+            "تعداد بارگذاری‌ها بیش از حد مجاز است. بعداً تلاش کنید.",  # noqa: RUF001
+            status_code=429,
+            retry_after=max(1, ceil(reset_at - time())),
+        )
 
 
 def _file_response(row: TransportCompanyImage) -> FileResponse:
@@ -161,8 +175,10 @@ def _active_transport_org(request: HttpRequest) -> tuple[Organization, object]:
         raise ApiError("ابتدا یک شرکت را به عنوان هویت فعال انتخاب کنید.", status_code=403)
     org = identity.organization
     require_org_role(user, org, VERIFICATION_ROLES)
-    if org.verification_status == "suspended" or not org.is_active:
+    if org.verification_status == "suspended":
         raise ApiError("شرکت تعلیق‌شده قابل مدیریت نیست.", status_code=403)
+    if org.verification_status == "verified" and not org.is_active:
+        raise ApiError("شرکت غیرفعال قابل مدیریت نیست.", status_code=403)
     return org, user
 
 
@@ -276,13 +292,24 @@ def _profile_data(company: TransportCompany) -> dict[str, object]:
     return data
 
 
-@router.post("/my-profile/", response={201: TransportProfileOut})
+@router.post("/registration/", response={200: TransportProfileOut, 201: TransportProfileOut})
+@decorate_view(csrf_protect)
+def start_transport_registration(
+    request: HttpRequest, payload: TransportStartIn
+) -> tuple[int, dict[str, object]]:
+    user = require_user(request)
+    company, created = registration.start_registration(user, payload.name)
+    switch_identity(request, user, "organization", str(company.organization_id))
+    return (201 if created else 200), _profile_data(company)
+
+
+@router.post("/my-profile/", response={200: TransportProfileOut, 201: TransportProfileOut})
 @decorate_view(csrf_protect)
 def create_transport_profile(request: HttpRequest) -> tuple[int, dict[str, object]]:
     org, user = _active_transport_org(request)
-    key = f"transport-create:{user.pk}"
-    if not cache.add(key, True, timeout=20):
-        raise ApiError("کمی بعد دوباره تلاش کنید.", status_code=429)
+    existing = TransportCompany.objects.filter(organization=org).first()
+    if existing is not None:
+        return 200, _profile_data(existing)
     return 201, _profile_data(registration.create_draft(org, user))
 
 
@@ -312,9 +339,6 @@ def get_transport_completion(request: HttpRequest) -> dict[str, object]:
 @decorate_view(csrf_protect)
 def submit_transport_profile(request: HttpRequest) -> dict[str, object]:
     company, user = _active_profile(request)
-    key = f"transport-submit:{user.pk}"
-    if not cache.add(key, True, timeout=10):
-        raise ApiError("کمی بعد دوباره تلاش کنید.", status_code=429)
     return _profile_data(registration.submit(company, user))
 
 

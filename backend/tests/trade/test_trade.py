@@ -8,8 +8,15 @@ from django.test import Client
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.core.verification import VerificationStatus
 from apps.geography.models import ProvinceCity
-from apps.organizations.models import Industry, Product
+from apps.organizations.models import (
+    Industry,
+    MemberRole,
+    MembershipStatus,
+    OrganizationMember,
+    Product,
+)
 from apps.trade.models import OpportunityReviewStatus, TradeOpportunity
 from tests.factories import make_industry, make_organization, province
 
@@ -51,6 +58,15 @@ def test_public_opportunities_only_returns_approved_active_matches(client: Clien
     assert body["count"] == 1
     assert body["results"][0]["id"] == active.pk
     assert body["results"][0]["relevance_score"] == 80
+
+
+def test_unverified_company_opportunity_is_not_public(client: Client) -> None:
+    organization = make_organization(is_active=True, is_verified=False)
+    opportunity = make_opportunity(company=organization, slug="hidden-company-opportunity")
+
+    assert client.get(f"/api/v1/trade/opportunities/{opportunity.slug}/").status_code == 404
+    assert client.get("/api/v1/trade/opportunities/").json()["count"] == 0
+    assert client.get("/api/v1/trade/opportunities/search/").json()["count"] == 0
 
 
 def test_public_homepage_page_returns_six_newest_valid_opportunities(client: Client) -> None:
@@ -131,8 +147,15 @@ def test_submission_is_private_pending_and_restricted_to_company_members(client:
         password="test-pass",
         phone="09120000001",
     )
-    organization = make_organization()
-    organization.members.add(user)
+    organization = make_organization(
+        verification_status=VerificationStatus.VERIFIED, is_verified=True
+    )
+    OrganizationMember.objects.create(
+        organization=organization,
+        user=user,
+        role=MemberRole.OWNER,
+        status=MembershipStatus.ACTIVE,
+    )
     payload = {
         "title": "تأمین خرما",
         "province_id": province("tehran").pk,
@@ -170,6 +193,17 @@ def test_submission_is_private_pending_and_restricted_to_company_members(client:
         content_type="application/json",
     )
     assert rejected.status_code == 403
+
+    # A stale legacy many-to-many link cannot grant company publishing rights.
+    OrganizationMember.objects.filter(organization=organization, user=user).update(
+        status=MembershipStatus.REMOVED
+    )
+    payload["company_id"] = str(organization.pk)
+    assert client.post(
+        "/api/v1/trade/opportunities/", payload, content_type="application/json"
+    ).status_code == 403
+    option_ids = {item["id"] for item in client.get("/api/v1/trade/options/").json()["companies"]}
+    assert str(organization.pk) not in option_ids
 
 
 def test_options_include_product_industry_relationships(client: Client) -> None:
@@ -362,6 +396,7 @@ def test_smart_search_status_dates_and_private_company_contacts(client: Client) 
     organization = make_organization(
         name="شرکت تأییدشدهٔ جست‌وجو",
         is_verified=True,
+        verification_status=VerificationStatus.VERIFIED,
         email="public@example.com",
     )
     verified = make_opportunity(company=organization)

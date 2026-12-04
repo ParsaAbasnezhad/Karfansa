@@ -8,8 +8,7 @@ export class ApiError extends Error {
   readonly body: unknown
 
   constructor(status: number, body?: unknown) {
-    const envelope = body as { error?: { message?: string } } | null
-    super(envelope?.error?.message ?? `درخواست انجام نشد (${status})`)
+    super(fallbackMessage(status, body))
     this.name = 'ApiError'
     this.status = status
     this.body = body
@@ -23,10 +22,14 @@ const apiBase = (): string => String(import.meta.env.VITE_API_BASE ?? '/api').re
 function fallbackMessage(status: number, body: unknown): string {
   const envelope = body as { error?: { message?: string } } | null
   if (envelope?.error?.message) return envelope.error.message
-  if (status === 404) return 'مسیر API پیدا نشد. نشانی یا نسخهٔ API را بررسی کنید.'
-  if (status === 403) return 'درخواست از نظر امنیتی رد شد. صفحه را تازه‌سازی و دوباره تلاش کنید.'
+  if (status === 0) return 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'
+  if (status === 400 || status === 422) return 'اطلاعات واردشده معتبر نیست. بخش‌های فرم را بررسی کنید.'
+  if (status === 401) return 'نشست شما پایان یافته است. دوباره وارد حساب خود شوید.'
+  if (status === 404) return 'مورد درخواست‌شده پیدا نشد.'
+  if (status === 403) return 'دسترسی لازم برای انجام این کار را ندارید.'
+  if (status === 409) return 'این تغییر با وضعیت فعلی سازگار نیست. اطلاعات را تازه‌سازی و دوباره تلاش کنید.'
   if (status === 429) return 'تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.'
-  if (status >= 500) return 'سرویس موقتاً در دسترس نیست. تنظیمات یا وضعیت سرور را بررسی کنید.'
+  if (status >= 500) return 'سرویس موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.'
   return `درخواست انجام نشد (${status}). اطلاعات واردشده را بررسی کنید.`
 }
 

@@ -1,20 +1,34 @@
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
+from apps.core.verification import VerificationStatus
+
 from .models import OpportunityReviewStatus, TradeOpportunity
 
 
 def visible_linked_listing_q() -> Q:
-    approved = Q(service_listing__status="approved", service_listing__is_active=True)
+    approved = Q(
+        service_listing__status="approved",
+        service_listing__is_active=True,
+        service_listing__category__is_active=True,
+    )
     individual = approved & Q(
         service_listing__organization__isnull=True,
         service_listing__seller__is_public=True,
+        service_listing__seller__verification_status=VerificationStatus.VERIFIED,
     )
     company = approved & Q(
         service_listing__organization__isnull=False,
         service_listing__organization__is_active=True,
+        service_listing__organization__is_verified=True,
+        service_listing__organization__verification_status=VerificationStatus.VERIFIED,
     )
-    return Q(service_listing__isnull=True) | individual | company
+    eligible_company = Q(company__isnull=True) | Q(
+        company__is_active=True,
+        company__is_verified=True,
+        company__verification_status=VerificationStatus.VERIFIED,
+    )
+    return (Q(service_listing__isnull=True) | individual | company) & eligible_company
 
 
 def public_opportunities(

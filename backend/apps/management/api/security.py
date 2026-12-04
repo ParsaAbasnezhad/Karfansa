@@ -11,14 +11,16 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import F, Q
 from django.http import HttpRequest
 from django.utils import timezone
 from ninja import Router
 from ninja.errors import HttpError
 
+from apps.accounts.normalization import normalize_phone, phone_aliases
 from apps.accounts.services import send_password_reset
+from apps.core.errors import ApiError
 from apps.management.audit import audit_management
 from apps.management.models import (
     AdminAuditEvent,
@@ -233,27 +235,40 @@ def create_user(request: HttpRequest, payload: UserCreateIn):
     if payload.administrator:
         _permissions_scope(request)
     email = payload.email.strip().lower()
-    phone = payload.phone.strip()
+    try:
+        phone = normalize_phone(payload.phone)
+    except ApiError as exc:
+        raise HttpError(400, exc.message) from exc
     try:
         validate_email(email)
     except ValidationError as exc:
         raise HttpError(400, "Invalid email") from exc
-    if not phone or len(phone) > 32 or len(email) > 254:
+    if len(email) > 254:
         raise HttpError(400, "Invalid contact information")
-    if User.objects.filter(Q(email__iexact=email) | Q(phone=phone)).exists():
+    if User.objects.filter(Q(email__iexact=email) | Q(phone__in=phone_aliases(phone))).exists():
         raise HttpError(409, "Account already exists")
     enrollment_code = None
-    with transaction.atomic():
-        user = User.objects.create_user(
-            email=email, phone=phone,
-            first_name=payload.first_name.strip()[:150],
-            last_name=payload.last_name.strip()[:150],
-            is_staff=payload.administrator,
-        )
-        if payload.administrator:
-            AdminProfile.objects.create(user=user)
-        audit_management(request, "user.create", user, changed_fields=["email", "phone", "first_name", "last_name", "is_staff"])
-        transaction.on_commit(lambda: send_password_reset(user.email))
+    try:
+        with transaction.atomic():
+            user = User.objects.create_user(
+                email=email, phone=phone,
+                first_name=payload.first_name.strip()[:150],
+                last_name=payload.last_name.strip()[:150],
+                is_staff=payload.administrator,
+            )
+            if payload.administrator:
+                AdminProfile.objects.create(user=user)
+            audit_management(
+                request,
+                "user.create",
+                user,
+                changed_fields=["email", "phone", "first_name", "last_name", "is_staff"],
+            )
+            transaction.on_commit(lambda: send_password_reset(user.email))
+    except IntegrityError as exc:
+        if User.objects.filter(Q(email__iexact=email) | Q(phone__in=phone_aliases(phone))).exists():
+            raise HttpError(409, "Account already exists") from exc
+        raise
     return 201, UserCreateOut(user=_user_row(user), enrollment_code=enrollment_code)
 
 

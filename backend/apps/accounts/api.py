@@ -1,4 +1,4 @@
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.db import transaction
 from django.http import HttpRequest
 from django.middleware.csrf import get_token
@@ -7,9 +7,11 @@ from ninja import Router, Status
 from ninja.decorators import decorate_view
 
 from apps.accounts.phone import login_with_phone, register_with_phone, request_phone_otp
+from apps.accounts.otp import client_ip
 from apps.accounts.schemas import (
     EmailIn,
     MessageOut,
+    PasswordChangeIn,
     PasswordLoginIn,
     PasswordResetConfirmIn,
     PasswordResetIn,
@@ -25,6 +27,7 @@ from apps.accounts.schemas import (
     VerifyIn,
 )
 from apps.accounts.services import (
+    change_password,
     password_login,
     register_user,
     reset_password,
@@ -78,7 +81,9 @@ def register(request: HttpRequest, payload: RegisterIn) -> Status[RegistrationOu
 @router.post("/password-login", response=UserOut)
 @decorate_view(csrf_protect)
 def login_with_password(request: HttpRequest, payload: PasswordLoginIn) -> UserOut:
-    user = password_login(payload.email, payload.password)
+    user = password_login(
+        payload.email, payload.password, ip_address=client_ip(request)
+    )
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return UserOut(email=user.email, phone=user.phone)
 
@@ -86,7 +91,7 @@ def login_with_password(request: HttpRequest, payload: PasswordLoginIn) -> UserO
 @router.post("/password-reset", response=MessageOut)
 @decorate_view(csrf_protect)
 def request_password_reset(request: HttpRequest, payload: PasswordResetIn) -> dict[str, str]:
-    send_password_reset(payload.email)
+    send_password_reset(payload.email, ip_address=client_ip(request))
     return {"message": "اگر این ایمیل ثبت شده باشد، کد بازیابی برای آن ارسال می‌شود."}
 
 
@@ -100,7 +105,9 @@ def confirm_password_reset(request: HttpRequest, payload: PasswordResetConfirmIn
 @router.post("/phone/otp", response=MessageOut)
 @decorate_view(csrf_protect)
 def request_phone_code(request: HttpRequest, payload: PhoneOtpIn) -> dict[str, str]:
-    request_phone_otp(payload.phone, payload.email)
+    request_phone_otp(
+        payload.phone, payload.email, ip_address=client_ip(request)
+    )
     return {"message": "اگر ارسال کد ممکن باشد، کد تأیید ارسال می‌شود."}
 
 
@@ -137,7 +144,7 @@ def login_with_phone_code(request: HttpRequest, payload: PhoneLoginIn) -> UserOu
 @router.post("/login", response=MessageOut)
 @decorate_view(csrf_protect)
 def request_login_code(request: HttpRequest, payload: EmailIn) -> dict[str, str]:
-    send_login_code(payload.email)
+    send_login_code(payload.email, ip_address=client_ip(request))
     return {"message": "اگر این ایمیل در کارفنسا ثبت شده باشد، کد ورود برای آن ارسال می‌شود."}
 
 
@@ -182,6 +189,19 @@ def update_profile(
     user.city = city
     user.save(update_fields=["first_name", "last_name", "province", "city"])
     return Status(200, _profile_out(user))
+
+
+@router.post("/password-change", response={200: MessageOut, 401: MessageOut})
+@decorate_view(csrf_protect)
+def change_account_password(
+    request: HttpRequest, payload: PasswordChangeIn
+) -> Status[dict[str, str]]:
+    if not request.user.is_authenticated:
+        return Status(401, {"message": "وارد حساب کاربری نشده‌اید."})
+    user = request.user
+    change_password(user, payload.current_password, payload.new_password)
+    update_session_auth_hash(request, user)
+    return Status(200, {"message": "گذرواژه با موفقیت تغییر کرد."})
 
 
 @router.post("/logout", response=MessageOut)

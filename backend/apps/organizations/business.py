@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from datetime import timedelta
+from math import ceil
 from typing import Any
 from uuid import UUID
 
+from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
-from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
@@ -14,7 +16,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.core.errors import ApiError
 from apps.core.validators import validate_image_extension, validate_image_size
-from apps.core.verification import USER_SUBMIT_STATES, VerificationStatus
+from apps.core.verification import VerificationStatus
 from apps.geography.models import City, Country, Province
 from apps.organizations.models.industry import Industry
 from apps.organizations.registration import (
@@ -302,7 +304,9 @@ def set_individual_image(user: User, slot: str, upload: UploadedFile) -> SellerP
         profile.verification_status = VerificationStatus.DRAFT
         profile.is_public = False
         profile.submitted_at = None
-        profile.save(update_fields=["verification_status", "is_public", "submitted_at", "updated_at"])
+        profile.save(
+            update_fields=["verification_status", "is_public", "submitted_at", "updated_at"]
+        )
     audit(user, "individual.image", profile, slot=slot)
     return profile
 
@@ -343,11 +347,22 @@ def _apply_org_flags(org: Organization) -> None:
         org.is_active = False
 
 
+@transaction.atomic
 def create_organization(user: User, data: dict[str, Any]) -> Organization:
-    hour_key = f"biz-org-create:{user.pk}"
-    created = int(cache.get(hour_key, 0))
-    if created >= 5:
-        raise ApiError("تعداد ثبت شرکت در این ساعت زیاد است.", status_code=429, code="rate_limited")
+    # Serialize creations for this account. A persisted creation audit event,
+    # rather than a Redis counter, represents one successful new registration.
+    # Membership role changes cannot reset the quota.
+    User.objects.select_for_update().get(pk=user.pk)
+    now = timezone.now()
+    window_seconds = max(
+        1, int(getattr(settings, "BUSINESS_ORGANIZATION_CREATION_WINDOW_SECONDS", 3600))
+    )
+    limit = max(1, int(getattr(settings, "BUSINESS_ORGANIZATION_CREATION_LIMIT", 5)))
+    recent = BusinessAuditLog.objects.filter(
+        actor=user,
+        action="organization.create",
+        created_at__gte=now - timedelta(seconds=window_seconds),
+    )
     country, province, city = _location(
         data.get("province_id"), data.get("city_id"), data.get("country_id")
     )
@@ -356,10 +371,46 @@ def create_organization(user: User, data: dict[str, Any]) -> Organization:
         raise ApiError("نوع شرکت معتبر نیست.")
     first_name = data.get("representative_first_name", "").strip()
     last_name = data.get("representative_last_name", "").strip()
-    representative_name = data.get("representative_name", "").strip() or f"{first_name} {last_name}".strip()
+    representative_name = (
+        data.get("representative_name", "").strip() or f"{first_name} {last_name}".strip()
+    )
     name = data.get("name", "").strip()
     if len(name) < 2:
         raise ApiError("نام رسمی شرکت باید دست‌کم ۲ نویسه باشد.")
+    draft = (
+        Organization.objects.filter(
+            pk__in=OrganizationMember.objects.filter(
+                user=user,
+                role=MemberRole.OWNER,
+                status=MembershipStatus.ACTIVE,
+            ).values("organization_id"),
+            name__iexact=name,
+            organization_type=org_type,
+            verification_status=VerificationStatus.DRAFT,
+        )
+        .order_by("created_at")
+        .first()
+    )
+    supplied_national_id = ascii_digits(data.get("national_id", "").strip())
+    supplied_registration_number = ascii_digits(data.get("registration_number", "").strip())
+    if draft is not None and (
+        not supplied_national_id or draft.national_id in {"", supplied_national_id}
+    ) and (
+        not supplied_registration_number
+        or draft.registration_number in {"", supplied_registration_number}
+    ):
+        return draft
+    if recent.count() >= limit:
+        oldest = recent.order_by("created_at").values_list("created_at", flat=True).first()
+        retry_after = max(
+            1, ceil((oldest + timedelta(seconds=window_seconds) - now).total_seconds())
+        )
+        raise ApiError(
+            "تعداد ثبت شرکت جدید در این بازه زیاد است. پس از پایان زمان انتظار دوباره تلاش کنید.",
+            status_code=429,
+            code="rate_limited",
+            retry_after=retry_after,
+        )
     org = Organization(
         name=name,
         english_name=data.get("english_name", "").strip(),
@@ -420,7 +471,6 @@ def create_organization(user: User, data: dict[str, Any]) -> Organization:
             status_code=409,
             code="duplicate_identifier",
         ) from exc
-    cache.set(hour_key, created + 1, timeout=3600)
     audit(user, "organization.create", org)
     return org
 
@@ -561,7 +611,12 @@ def set_organization_image(
         org.reviewed_at = None
         org.reviewed_by = None
         _apply_org_flags(org)
-        org.save(update_fields=["verification_status", "submitted_at", "reviewed_at", "reviewed_by", "is_verified", "is_active", "updated_at"])
+        org.save(
+            update_fields=[
+                "verification_status", "submitted_at", "reviewed_at", "reviewed_by",
+                "is_verified", "is_active", "updated_at",
+            ]
+        )
     audit(user, "organization.image", org, slot=slot)
     return org
 
@@ -621,7 +676,10 @@ def staff_decide_organization(
             )
         if not required_company_documents(organization) <= approved_documents(organization):
             raise DjangoValidationError("مدارک لازم باید در مدیریت تأیید شوند.")
-    elif status == VerificationStatus.REJECTED and organization.verification_status != VerificationStatus.PENDING:
+    elif (
+        status == VerificationStatus.REJECTED
+        and organization.verification_status != VerificationStatus.PENDING
+    ):
         raise DjangoValidationError("فقط درخواست در انتظار بررسی قابل رد است.")
     organization.verification_status = status
     organization.rejection_reason = reason.strip() if status == VerificationStatus.REJECTED else ""
@@ -630,6 +688,24 @@ def staff_decide_organization(
     _apply_org_flags(organization)
     organization.save()
     audit(reviewer, "organization.decision", organization, status=status)
+
+
+@transaction.atomic
+def staff_reopen_organization(reviewer: User, organization: Organization) -> None:
+    """Reopen a suspended registration for correction and fresh review."""
+    if not reviewer.has_perm("organizations.moderate_organization"):
+        raise DjangoValidationError("مجوز بازگشایی شرکت را ندارید.")
+    organization = Organization.objects.select_for_update().get(pk=organization.pk)
+    if organization.verification_status != VerificationStatus.SUSPENDED:
+        raise DjangoValidationError("فقط شرکت تعلیق‌شده قابل بازگشایی است.")
+    organization.verification_status = VerificationStatus.REJECTED
+    organization.rejection_reason = "برای فعال‌سازی دوباره، اطلاعات و مدارک را بررسی و ارسال کنید."
+    organization.submitted_at = None
+    organization.reviewed_at = timezone.now()
+    organization.reviewed_by = reviewer
+    _apply_org_flags(organization)
+    organization.save()
+    audit(reviewer, "organization.reopen_for_review", organization)
 
 
 @transaction.atomic
@@ -664,7 +740,10 @@ def staff_decide_individual(
             )
         if not required_individual_documents(profile) <= approved_documents(profile):
             raise DjangoValidationError("مدارک لازم باید در مدیریت تأیید شوند.")
-    elif status == VerificationStatus.REJECTED and profile.verification_status != VerificationStatus.PENDING:
+    elif (
+        status == VerificationStatus.REJECTED
+        and profile.verification_status != VerificationStatus.PENDING
+    ):
         raise DjangoValidationError("فقط درخواست در انتظار بررسی قابل رد است.")
     profile.verification_status = status
     profile.rejection_reason = reason.strip() if status == VerificationStatus.REJECTED else ""
@@ -744,10 +823,20 @@ def _mark_document_change(target: Organization | SellerProfile) -> None:
     target.reviewed_by = None
     if isinstance(target, Organization):
         _apply_org_flags(target)
-        target.save(update_fields=["verification_status", "submitted_at", "reviewed_at", "reviewed_by", "is_verified", "is_active", "updated_at"])
+        target.save(
+            update_fields=[
+                "verification_status", "submitted_at", "reviewed_at", "reviewed_by",
+                "is_verified", "is_active", "updated_at",
+            ]
+        )
     else:
         target.is_public = False
-        target.save(update_fields=["verification_status", "submitted_at", "reviewed_at", "reviewed_by", "is_public", "updated_at"])
+        target.save(
+            update_fields=[
+                "verification_status", "submitted_at", "reviewed_at", "reviewed_by",
+                "is_public", "updated_at",
+            ]
+        )
 
 
 def documents_for(user: User, kind: str, identity_id: str) -> QuerySet[VerificationDocument]:
@@ -774,11 +863,6 @@ def document_for_user(user: User, document_id: int) -> VerificationDocument:
             raise ApiError("مدرک پیدا نشد.", status_code=404)
         return document
     if model is Organization:
-        from apps.transportation.models import TransportCompany
-
-        transport_linked = TransportCompany.objects.filter(
-            organization_id=document.object_id
-        ).exists()
         memberships = OrganizationMember.objects.filter(
             organization_id=document.object_id,
             user=user,

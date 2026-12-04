@@ -124,6 +124,7 @@ export function IndividualRegistrationWizard() {
   const [params, setParams] = useSearchParams()
   const [form, setForm] = useState<IndividualForm>(emptyForm)
   const [profileId, setProfileId] = useState<number | null>(null)
+  const profileIdRef = useRef<number | null>(null)
   const [status, setStatus] = useState('draft')
   const [rejectionReason, setRejectionReason] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -134,6 +135,10 @@ export function IndividualRegistrationWizard() {
   const [progress, setProgress] = useState(0)
   const dirty = useRef(false)
   const hydrated = useRef(false)
+  const saving = useRef<Promise<number> | null>(null)
+  const submitting = useRef(false)
+  const latestForm = useRef(form)
+  latestForm.current = form
 
   const profile = useQuery({
     queryKey: ['business', 'individual-registration'],
@@ -211,6 +216,7 @@ export function IndividualRegistrationWizard() {
     if (!profile.isSuccess || hydrated.current) return
     hydrated.current = true
     if (profile.data) {
+      profileIdRef.current = profile.data.id
       setProfileId(profile.data.id)
       setStatus(profile.data.verification_status)
       setRejectionReason(profile.data.rejection_reason || '')
@@ -317,28 +323,30 @@ export function IndividualRegistrationWizard() {
     }
   }, [documents.isPending, profile.isSuccess, profileId, requestedStep, setParams, step])
 
-  async function persist() {
+  async function persistDraft() {
+    const snapshot = latestForm.current
     setBusy(true)
     setSaveStatus('در حال ذخیره…')
     const payload = {
-      ...form,
-      national_id: normalizeDigits(form.national_id),
-      postal_code: normalizeDigits(form.postal_code),
-      public_phone: normalizeDigits(form.public_phone),
+      ...snapshot,
+      national_id: normalizeDigits(snapshot.national_id),
+      postal_code: normalizeDigits(snapshot.postal_code),
+      public_phone: normalizeDigits(snapshot.public_phone),
       country_id: countryId,
     }
     try {
       let saved: IndividualRecord
-      if (profileId === null) {
+      if (profileIdRef.current === null) {
         saved = await apiPost<IndividualRecord>('/v1/business/individual', payload)
+        profileIdRef.current = saved.id
         setProfileId(saved.id)
       } else {
         saved = await apiPatch<IndividualRecord>('/v1/business/individual', payload)
       }
       setStatus(saved.verification_status)
       setRejectionReason(saved.rejection_reason || '')
-      dirty.current = false
-      setSaveStatus('ذخیره شد')
+      if (latestForm.current === snapshot) dirty.current = false
+      setSaveStatus(latestForm.current === snapshot ? 'ذخیره شد' : 'تغییرات تازه در انتظار ذخیره است')
       await queryClient.invalidateQueries({ queryKey: ['individual-registration-completion'] })
       await queryClient.invalidateQueries({ queryKey: ['individual-registration-documents'] })
       await queryClient.invalidateQueries({ queryKey: ['business'] })
@@ -351,6 +359,36 @@ export function IndividualRegistrationWizard() {
       setBusy(false)
     }
   }
+
+  function persist(): Promise<number> {
+    if (saving.current) return saving.current
+    const task = persistDraft().finally(() => {
+      saving.current = null
+    })
+    saving.current = task
+    return task
+  }
+
+  async function persistLatest(): Promise<number> {
+    let id = await persist()
+    if (dirty.current) id = await persist()
+    return id
+  }
+
+  useEffect(() => {
+    if (profileId === null || !dirty.current || ['pending_review', 'suspended'].includes(status)) return
+    const snapshot = form
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        if (saving.current) await saving.current.catch(() => undefined)
+        if (snapshot !== latestForm.current || !dirty.current) return
+        await persist()
+      })().catch(() => undefined)
+    }, 1300)
+    return () => window.clearTimeout(timer)
+    // Each edit schedules a save after the last change; persist serializes requests.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, profileId, status])
 
   async function go(next: number) {
     if (next < step) {
@@ -366,7 +404,7 @@ export function IndividualRegistrationWizard() {
     setErrors(stepErrors)
     if (next > step && Object.keys(stepErrors).length) return
     try {
-      await persist()
+      await persistLatest()
       setParams((current) => {
         const updated = new URLSearchParams(current)
         updated.set('step', String(next))
@@ -385,7 +423,7 @@ export function IndividualRegistrationWizard() {
       return
     }
     try {
-      const id = profileId ?? (await persist())
+      const id = profileId ?? (await persistLatest())
       setBusy(true)
       const body = new FormData()
       body.set('kind', 'individual')
@@ -404,6 +442,7 @@ export function IndividualRegistrationWizard() {
   }
 
   async function submit() {
+    if (submitting.current) return
     if (!confirmed) {
       setErrors((current) => ({ ...current, confirmed: 'تأیید صحت اطلاعات الزامی است.' }))
       return
@@ -411,14 +450,17 @@ export function IndividualRegistrationWizard() {
     const stepErrors = errorsForStep(4)
     setErrors(stepErrors)
     if (Object.keys(stepErrors).length || !completion.data?.can_submit) return
+    submitting.current = true
     try {
-      const id = await persist()
+      const id = await persistLatest()
       await apiPost(`/v1/business/individual/submit`, {})
       await queryClient.invalidateQueries({ queryKey: ['business'] })
       await queryClient.invalidateQueries({ queryKey: ['business', 'individual-registration'] })
       navigate(`/business?registration=individual&identity=${id}`)
     } catch (error) {
       setMessage(messageFrom(error))
+    } finally {
+      submitting.current = false
     }
   }
 
@@ -725,7 +767,7 @@ export function IndividualRegistrationWizard() {
         canSubmit={Boolean(completion.data?.can_submit)}
         locked={locked}
         onBack={() => void go(step - 1)}
-        onSave={() => void persist()}
+        onSave={() => void persistLatest()}
         onNext={() => void go(step + 1)}
         onSubmit={() => void submit()}
       />

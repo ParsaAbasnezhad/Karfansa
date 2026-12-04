@@ -8,8 +8,10 @@ from django.test import Client, override_settings
 from PIL import Image
 
 from apps.accounts.models import User
+from apps.core.verification import VerificationStatus
 from apps.services.integrations import sync_product_opportunity
 from apps.services.models import (
+    ListingImage,
     ProductInquiry,
     ProductListing,
     SellerProfile,
@@ -38,6 +40,7 @@ def make_category() -> ServiceCategory:
 
 
 def make_profile(user: User, **fields: object) -> SellerProfile:
+    fields.setdefault("verification_status", VerificationStatus.VERIFIED)
     return SellerProfile.objects.create(
         user=user,
         display_name="فروشنده مستقل",
@@ -139,6 +142,40 @@ def test_only_approved_active_public_seller_listings_are_public(client: Client) 
     assert pending.pk not in {item["id"] for item in response.json()["results"]}
     assert hidden.pk not in {item["id"] for item in response.json()["results"]}
     assert client.get(f"/api/v1/services/listings/{pending.slug}").status_code == 404
+
+
+def test_draft_individual_and_approved_listing_stay_private(client: Client) -> None:
+    draft = make_profile(make_user(1), verification_status=VerificationStatus.DRAFT)
+    listing = make_listing(draft)
+    buyer = make_user(2)
+    client.force_login(buyer)
+
+    assert client.get(f"/api/v1/services/sellers/{draft.pk}").status_code == 404
+    assert client.get(f"/api/v1/individuals/{draft.pk}/").status_code == 404
+    assert client.get(f"/api/v1/services/listings/{listing.slug}").status_code == 404
+    response = client.post(
+        f"/api/v1/services/listings/{listing.slug}/inquiries",
+        {"message": "برای این محصول درخواست همکاری دارم.", "quantity": "1"},
+        content_type="application/json",
+    )
+    assert response.status_code == 404
+    assert ProductInquiry.objects.count() == 0
+
+
+def test_suspended_seller_cannot_delete_listing_images(client: Client) -> None:
+    seller = make_user()
+    profile = make_profile(seller)
+    listing = make_listing(profile)
+    image = ListingImage.objects.create(listing=listing, image="services/listings/example.jpg")
+    SellerProfile.objects.filter(pk=profile.pk).update(
+        verification_status=VerificationStatus.SUSPENDED
+    )
+    client.force_login(seller)
+
+    response = client.delete(f"/api/v1/services/my/images/{image.pk}")
+
+    assert response.status_code == 403
+    assert ListingImage.objects.filter(pk=image.pk).exists()
 
 
 def test_listing_filters_cover_category_location_sale_mode_price_and_quantity(
@@ -314,6 +351,7 @@ def test_image_upload_uses_owner_permissions_and_sends_approved_listing_to_revie
 ) -> None:
     seller = make_user(1)
     listing = make_listing(make_profile(seller))
+    sync_product_opportunity(listing)
     image_buffer = BytesIO()
     Image.new("RGB", (4, 4), color="red").save(image_buffer, format="JPEG")
     image_buffer.seek(0)
@@ -330,3 +368,25 @@ def test_image_upload_uses_owner_permissions_and_sends_approved_listing_to_revie
     listing.refresh_from_db()
     assert listing.status == ProductListing.Status.PENDING_REVIEW
     assert listing.images.count() == 1
+    assert not listing.trade_opportunity.is_published
+
+
+def test_deleting_approved_listing_image_unpublishes_linked_opportunity(
+    client: Client, tmp_path
+) -> None:
+    seller = make_user(1)
+    listing = make_listing(make_profile(seller))
+    sync_product_opportunity(listing)
+    client.force_login(seller)
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        image = ListingImage.objects.create(
+            listing=listing, image="services/listings/example.jpg"
+        )
+        response = client.delete(f"/api/v1/services/my/images/{image.pk}")
+
+    assert response.status_code == 200
+    listing.refresh_from_db()
+    assert listing.status == ProductListing.Status.PENDING_REVIEW
+    assert not listing.trade_opportunity.is_published
+    assert not ListingImage.objects.filter(pk=image.pk).exists()

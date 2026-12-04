@@ -102,8 +102,17 @@ def _public_seller(listing: ProductListing) -> SellerOut:
 
 def _public_listing_queryset() -> QuerySet[ProductListing]:
     approved = Q(status=ProductListing.Status.APPROVED, is_active=True, category__is_active=True)
-    individual = Q(organization__isnull=True, seller__is_public=True)
-    company = Q(organization__isnull=False, organization__is_active=True)
+    individual = Q(
+        organization__isnull=True,
+        seller__is_public=True,
+        seller__verification_status=VerificationStatus.VERIFIED,
+    )
+    company = Q(
+        organization__isnull=False,
+        organization__is_active=True,
+        organization__verification_status=VerificationStatus.VERIFIED,
+        organization__is_verified=True,
+    )
     return _listing_queryset().filter(approved & (individual | company))
 
 
@@ -321,7 +330,12 @@ def listing_detail(request: HttpRequest, slug: str) -> ListingOut:
 
 @router.get("/sellers/{seller_id}", response=SellerOut, operation_id="services_seller_detail")
 def seller_detail(request: HttpRequest, seller_id: int) -> SellerOut:
-    profile = get_object_or_404(SellerProfile, pk=seller_id, is_public=True)
+    profile = get_object_or_404(
+        SellerProfile,
+        pk=seller_id,
+        is_public=True,
+        verification_status=VerificationStatus.VERIFIED,
+    )
     return _seller_data(profile)
 
 
@@ -541,8 +555,9 @@ def update_listing(request: HttpRequest, listing_id: int, payload: ListingIn) ->
 def archive_listing(request: HttpRequest, listing_id: int) -> tuple[int, dict[str, str]]:
     listing = _editable_listing(request, listing_id)
     try:
-        listing.transition_to(ProductListing.Status.ARCHIVED)
-        sync_product_opportunity(listing)
+        with transaction.atomic():
+            listing.transition_to(ProductListing.Status.ARCHIVED)
+            sync_product_opportunity(listing)
     except DjangoValidationError as exc:
         raise ApiError("محصول را نمی‌توان بایگانی کرد.") from exc
     return 200, {"message": "محصول بایگانی شد."}
@@ -566,9 +581,11 @@ def upload_listing_image(
     image = ListingImage(listing=listing, image=file, alt_text=alt_text[:160])
     try:
         image.full_clean()
-        if listing.status == ProductListing.Status.APPROVED:
-            listing.transition_to(ProductListing.Status.PENDING_REVIEW)
-        image.save()
+        with transaction.atomic():
+            if listing.status == ProductListing.Status.APPROVED:
+                listing.transition_to(ProductListing.Status.PENDING_REVIEW)
+                sync_product_opportunity(listing)
+            image.save()
     except DjangoValidationError as exc:
         raise ApiError("تصویر معتبر نیست؛ فرمت JPG، PNG یا WebP و حداکثر ۲ مگابایت باشد.") from exc
     return Status(
@@ -584,14 +601,17 @@ def upload_listing_image(
 )
 @decorate_view(csrf_protect)
 def delete_listing_image(request: HttpRequest, image_id: int) -> tuple[int, dict[str, str]]:
-    user = require_user(request)
     image = get_object_or_404(ListingImage.objects.select_related("listing__seller"), pk=image_id)
-    if not can_edit_listing(user, image.listing):
-        raise ApiError("تصویر پیدا نشد.", status_code=404)
-    if image.listing.status == ProductListing.Status.APPROVED:
-        image.listing.transition_to(ProductListing.Status.PENDING_REVIEW)
-    image.image.delete(save=False)
-    image.delete()
+    _editable_listing(request, image.listing_id)
+    with transaction.atomic():
+        if image.listing.status == ProductListing.Status.APPROVED:
+            image.listing.transition_to(ProductListing.Status.PENDING_REVIEW)
+            sync_product_opportunity(image.listing)
+        storage = image.image.storage
+        file_name = image.image.name
+        image.delete()
+        if file_name:
+            transaction.on_commit(lambda: storage.delete(file_name))
     return 200, {"message": "تصویر حذف شد."}
 
 
@@ -665,12 +685,7 @@ def submitted_inquiries(request: HttpRequest) -> list[InquiryOut]:
 @decorate_view(csrf_protect)
 def create_inquiry(request: HttpRequest, slug: str, payload: InquiryIn) -> Status[InquiryOut]:
     buyer = require_user(request)
-    listing = get_object_or_404(
-        ProductListing.objects.select_related("seller"),
-        slug=slug,
-        status=ProductListing.Status.APPROVED,
-        is_active=True,
-    )
+    listing = get_object_or_404(_public_listing_queryset(), slug=slug)
     if listing.seller_id and listing.seller.user_id == buyer.pk:
         raise ApiError("نمی‌توانید برای محصول خودتان درخواست بفرستید.")
     if listing.organization_id and buyer.organization_memberships.filter(
@@ -679,7 +694,7 @@ def create_inquiry(request: HttpRequest, slug: str, payload: InquiryIn) -> Statu
         raise ApiError("نمی‌توانید برای محصول شرکت خودتان درخواست بفرستید.")
     rate_key = f"legacy-inquiry:{buyer.pk}:{listing.pk}"
     if not cache.add(rate_key, "1", timeout=5):
-        raise ApiError("چند لحظه پیش درخواست ارسال کرده‌اید.", status_code=429)
+        raise ApiError("چند لحظه پیش درخواست ارسال کرده‌اید.", status_code=429, retry_after=5)
     now = timezone.now()
     inquiry = ProductInquiry(
         listing=listing,
@@ -721,7 +736,7 @@ def update_inquiry(
     request: HttpRequest, inquiry_id: int, payload: InquiryStatusIn
 ) -> InquiryOut:
     user = require_user(request)
-    from .inquiries_api import _notify, _owner_scope
+    from .inquiries_api import _assert_owner_business_active, _notify, _owner_scope
 
     allowed: dict[str, set[str]] = {
         ProductInquiry.Status.NEW: {ProductInquiry.Status.READ, ProductInquiry.Status.CLOSED},
@@ -739,6 +754,7 @@ def update_inquiry(
             .filter(_owner_scope(request, user), listing__isnull=False),
             pk=inquiry_id,
         )
+        _assert_owner_business_active(inquiry, "owner")
         if payload.status not in allowed.get(inquiry.status, set()):
             raise ApiError("تغییر وضعیت درخواست مجاز نیست.")
         old_status = inquiry.status

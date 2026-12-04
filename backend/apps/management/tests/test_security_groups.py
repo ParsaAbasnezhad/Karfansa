@@ -8,7 +8,7 @@ from ninja.errors import HttpError
 
 from apps.management.api import security
 from apps.management.models import AdminProfile, AdminRole, AdminRoleAssignment
-from apps.management.schemas.security import DjangoGroupIn, GroupMembersIn
+from apps.management.schemas.security import DjangoGroupIn, GroupMembersIn, UserCreateIn
 
 
 @pytest.mark.django_db
@@ -38,6 +38,29 @@ def test_super_administrator_can_create_group_with_django_permissions(
     assert group.name == "Operations"
     assert list(group.permissions.values_list("pk", flat=True)) == [permission.pk]
     assert created.permission_ids == [permission.pk]
+
+
+@pytest.mark.django_db
+def test_management_user_creation_rejects_phone_format_collision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    actor = get_user_model().objects.create_superuser(
+        email="management-owner@example.test", phone="09121230010", password="test-passphrase"
+    )
+    existing = get_user_model().objects.create_user(
+        email="existing-phone@example.test", phone="09121230011", password="test-passphrase"
+    )
+    request = SimpleNamespace(META={}, management_actor=actor)
+    monkeypatch.setattr(security, "require_management", lambda *_args, **_kwargs: actor)
+
+    with pytest.raises(HttpError, match="Account already exists"):
+        security.create_user(
+            request,
+            UserCreateIn(email="new-phone@example.test", phone="+989121230011"),
+        )
+
+    assert get_user_model().objects.filter(phone=existing.phone).count() == 1
+    assert not get_user_model().objects.filter(email="new-phone@example.test").exists()
 
 
 @pytest.mark.django_db

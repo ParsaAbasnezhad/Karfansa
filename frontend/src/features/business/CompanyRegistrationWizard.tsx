@@ -188,6 +188,7 @@ export function CompanyRegistrationWizard() {
   const [params, setParams] = useSearchParams()
   const [form, setForm] = useState<CompanyForm>(emptyForm)
   const [orgId, setOrgId] = useState('')
+  const orgIdRef = useRef('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -199,6 +200,10 @@ export function CompanyRegistrationWizard() {
   const [confirmed, setConfirmed] = useState(false)
   const dirty = useRef(false)
   const hydrated = useRef(false)
+  const saving = useRef<Promise<string> | null>(null)
+  const submitting = useRef(false)
+  const latestForm = useRef(form)
+  latestForm.current = form
 
   const countries = useQuery({
     queryKey: ['geo-countries'],
@@ -251,6 +256,7 @@ export function CompanyRegistrationWizard() {
 
   function restoreDraft(existing: CompanyRecord) {
     hydrated.current = true
+    orgIdRef.current = existing.id
     setOrgId(existing.id)
     setStatus(existing.verification_status)
     setRejectionReason(existing.rejection_reason || '')
@@ -403,35 +409,37 @@ export function CompanyRegistrationWizard() {
     }, { replace: true })
   }, [companies.isPending, documents.isPending, draftLoaded, orgId, requestedStep, setParams, step])
 
-  async function persist() {
+  async function persistDraft() {
+    const snapshot = latestForm.current
     setBusy(true)
     setSaveStatus('در حال ذخیره…')
     const payload = {
-      ...form,
-      national_id: normalizeDigits(form.national_id),
-      registration_number: normalizeDigits(form.registration_number),
-      representative_identity_number: normalizeDigits(form.representative_identity_number),
-      representative_phone: normalizeDigits(form.representative_phone),
-      postal_code: normalizeDigits(form.postal_code),
-      phone: normalizeDigits(form.phone),
-      mobile: normalizeDigits(form.mobile),
-      establishment_year: form.establishment_year
-        ? Number(normalizeDigits(form.establishment_year))
+      ...snapshot,
+      national_id: normalizeDigits(snapshot.national_id),
+      registration_number: normalizeDigits(snapshot.registration_number),
+      representative_identity_number: normalizeDigits(snapshot.representative_identity_number),
+      representative_phone: normalizeDigits(snapshot.representative_phone),
+      postal_code: normalizeDigits(snapshot.postal_code),
+      phone: normalizeDigits(snapshot.phone),
+      mobile: normalizeDigits(snapshot.mobile),
+      establishment_year: snapshot.establishment_year
+        ? Number(normalizeDigits(snapshot.establishment_year))
         : null,
       country_id: countryId,
     }
     try {
-      let id = orgId
+      let id = orgIdRef.current
       if (!id) {
-        if (form.name.trim().length < 2) {
+        if (snapshot.name.trim().length < 2) {
           setErrors((current) => ({ ...current, name: 'نام رسمی باید دست‌کم ۲ نویسه باشد.' }))
           throw new Error('برای ذخیره پیش‌نویس، نام رسمی شرکت را وارد کنید.')
         }
         const created = await apiPost<{ id: string }>('/v1/business/organizations', {
-          name: form.name.trim(),
-          organization_type: form.organization_type,
+          name: snapshot.name.trim(),
+          organization_type: snapshot.organization_type,
         })
         id = created.id
+        orgIdRef.current = id
         setOrgId(id)
         setParams((current) => {
           const next = new URLSearchParams(current)
@@ -444,8 +452,8 @@ export function CompanyRegistrationWizard() {
         payload,
       )
       setStatus(saved.verification_status)
-      dirty.current = false
-      setSaveStatus('ذخیره شد')
+      if (latestForm.current === snapshot) dirty.current = false
+      setSaveStatus(latestForm.current === snapshot ? 'ذخیره شد' : 'تغییرات تازه در انتظار ذخیره است')
       await queryClient.invalidateQueries({ queryKey: ['company-completion', id] })
       await queryClient.invalidateQueries({ queryKey: ['my-companies'] })
       await queryClient.invalidateQueries({ queryKey: ['business'] })
@@ -459,6 +467,36 @@ export function CompanyRegistrationWizard() {
     }
   }
 
+  function persist(): Promise<string> {
+    if (saving.current) return saving.current
+    const task = persistDraft().finally(() => {
+      saving.current = null
+    })
+    saving.current = task
+    return task
+  }
+
+  async function persistLatest(): Promise<string> {
+    let id = await persist()
+    if (dirty.current) id = await persist()
+    return id
+  }
+
+  useEffect(() => {
+    if (!draftLoaded || !orgId || !dirty.current || ['pending_review', 'suspended'].includes(status)) return
+    const snapshot = form
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        if (saving.current) await saving.current.catch(() => undefined)
+        if (snapshot !== latestForm.current || !dirty.current) return
+        await persist()
+      })().catch(() => undefined)
+    }, 1300)
+    return () => window.clearTimeout(timer)
+    // Each edit schedules a save after the last change; persist serializes requests.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, orgId, draftLoaded, status])
+
   async function go(next: number) {
     if (next < step) {
       setParams((current) => {
@@ -471,7 +509,7 @@ export function CompanyRegistrationWizard() {
     }
     if (next > step && !validateStep(step)) return
     try {
-      await persist()
+      await persistLatest()
       setParams((current) => {
         const updated = new URLSearchParams(current)
         updated.set('step', String(next))
@@ -490,7 +528,7 @@ export function CompanyRegistrationWizard() {
       return
     }
     try {
-      const id = orgId || (await persist())
+      const id = orgId || (await persistLatest())
       setBusy(true)
       const body = new FormData()
       body.set('kind', 'organization')
@@ -517,7 +555,7 @@ export function CompanyRegistrationWizard() {
       return
     }
     try {
-      const id = orgId || (await persist())
+      const id = orgId || (await persistLatest())
       setBusy(true)
       const body = new FormData()
       body.set('slot', slot)
@@ -534,18 +572,22 @@ export function CompanyRegistrationWizard() {
   }
 
   async function submit() {
+    if (submitting.current) return
     if (!confirmed) {
       setErrors((current) => ({ ...current, confirmed: 'تأیید صحت اطلاعات الزامی است.' }))
       return
     }
     if (!validateStep(5) && !completion.data?.can_submit) return
+    submitting.current = true
     try {
-      const id = await persist()
+      const id = await persistLatest()
       await apiPost(`/v1/business/organizations/${id}/submit`, {})
       await queryClient.invalidateQueries({ queryKey: ['business'] })
       navigate('/business')
     } catch (error) {
       setMessage(errorMessage(error))
+    } finally {
+      submitting.current = false
     }
   }
 
@@ -932,7 +974,7 @@ export function CompanyRegistrationWizard() {
         canSubmit={Boolean(completion.data?.can_submit)}
         locked={locked}
         onBack={() => void go(step - 1)}
-        onSave={() => void persist()}
+        onSave={() => void persistLatest()}
         onNext={() => void go(step + 1)}
         onSubmit={() => void submit()}
       />

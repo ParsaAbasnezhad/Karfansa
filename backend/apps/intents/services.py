@@ -95,7 +95,11 @@ def throttle_guest(request: object) -> None:
             "ثبت موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.", status_code=503
         ) from exc
     if attempts > 10:
-        raise ApiError("تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.", status_code=429)
+        raise ApiError(
+            "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
+            status_code=429,
+            retry_after=3600,
+        )
 
 
 @transaction.atomic

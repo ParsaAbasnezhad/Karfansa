@@ -44,6 +44,16 @@ describe('real API mode', () => {
     await expect(apiGet('/v1/home/slides/')).rejects.toBeInstanceOf(ApiError)
   })
 
+  it.each([
+    [401, 'نشست شما پایان یافته است. دوباره وارد حساب خود شوید.'],
+    [403, 'دسترسی لازم برای انجام این کار را ندارید.'],
+    [409, 'این تغییر با وضعیت فعلی سازگار نیست. اطلاعات را تازه‌سازی و دوباره تلاش کنید.'],
+    [429, 'تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.'],
+  ])('provides an actionable fallback for HTTP %i', async (status, message) => {
+    useFetch({ ok: false, status, json: async () => ({ detail: 'unstructured error' }) })
+    await expect(apiGet('/v1/business/dashboard')).rejects.toMatchObject({ status, message })
+  })
+
   it('sends the CSRF token from the cookie on POST', async () => {
     document.cookie = 'csrftoken=; Max-Age=0; path=/'
     document.cookie = 'csrftoken=abc123'

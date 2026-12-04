@@ -13,6 +13,7 @@ from django.test import Client
 
 from apps.accounts.models import User
 from apps.core.verification import VerificationStatus
+from apps.organizations.access import SESSION_KEY
 from apps.organizations.models import MemberRole, MembershipStatus, OrganizationMember
 from apps.services.inquiries_api import _safe_url
 from apps.services.models import (
@@ -49,6 +50,7 @@ def listing(owner: User, kind: str = "product", organization=None) -> ProductLis
             user=owner,
             display_name=f"فروشنده {owner.pk}",
             is_public=True,
+            verification_status=VerificationStatus.VERIFIED,
             public_phone="09127778888",
             public_email="public@example.com",
         )
@@ -99,6 +101,53 @@ def create(client: Client, kind: str, slug: str, key=None):
         },
         content_type="application/json",
     )
+
+
+def test_suspended_company_cannot_manage_existing_or_receive_new_inquiries(
+    client: Client,
+) -> None:
+    owner, applicant = user(201), user(202)
+    organization = make_organization(
+        verification_status=VerificationStatus.VERIFIED, is_verified=True
+    )
+    OrganizationMember.objects.create(
+        organization=organization,
+        user=owner,
+        role=MemberRole.OWNER,
+        status=MembershipStatus.ACTIVE,
+    )
+    item = listing(owner, organization=organization)
+    client.force_login(applicant)
+    created = create(client, "product", item.slug)
+    assert created.status_code == 201, created.content
+    public_id = created.json()["public_id"]
+
+    organization.verification_status = VerificationStatus.SUSPENDED
+    organization.is_active = False
+    organization.is_verified = False
+    organization.save(
+        update_fields=["verification_status", "is_active", "is_verified"]
+    )
+    assert create(client, "product", item.slug).status_code == 404
+    client.force_login(owner)
+    session = client.session
+    session["karfansa_business_identity"] = {
+        "kind": "organization", "id": str(organization.pk)
+    }
+    session.save()
+    status = client.patch(
+        f"{URL}/{public_id}/status",
+        data={"status": "reviewing"},
+        content_type="application/json",
+    )
+    assert status.status_code == 403
+    message = client.post(
+        f"{URL}/{public_id}/messages",
+        data={"body": "پیام جدید شرکت تعلیق‌شده"},
+        content_type="application/json",
+    )
+    assert message.status_code == 403
+    assert InquiryMessage.objects.count() == 0
 
 
 @pytest.mark.parametrize("kind", ["product", "service", "trade"])
@@ -264,7 +313,11 @@ def test_owner_status_messages_notifications_and_applicant_followup(client: Clie
 def test_company_active_identity_and_member_revocation(client: Client, kind: str) -> None:
     cache.clear()
     owner, member, applicant = user(6), user(7), user(8)
-    company = make_organization()
+    company = make_organization(
+        verification_status=VerificationStatus.VERIFIED,
+        is_verified=True,
+        is_active=True,
+    )
     OrganizationMember.objects.create(
         organization=company,
         user=owner,
@@ -289,8 +342,11 @@ def test_company_active_identity_and_member_revocation(client: Client, kind: str
     assert client.get(f"{URL}/{public_id}").status_code == 200
     membership.status = MembershipStatus.REMOVED
     membership.save()
-    assert client.get(f"{URL}/received").status_code == 403
-    assert client.get(f"{URL}/{public_id}").status_code in {403, 404}
+    received = client.get(f"{URL}/received")
+    assert received.status_code == 200
+    assert received.json()["count"] == 0
+    assert SESSION_KEY not in client.session
+    assert client.get(f"{URL}/{public_id}").status_code == 404
 
 
 def test_self_requests_contact_validation_and_pagination(client: Client) -> None:
@@ -378,6 +434,7 @@ def test_company_trade_scope_and_public_contact_safety(client: Client) -> None:
     owner, second_owner, applicant = user(11), user(12), user(13)
     first = make_organization(
         is_verified=True,
+        verification_status=VerificationStatus.VERIFIED,
         phone="021-12345678",
         email="hello@example.com",
         telegram="javascript:alert(1)",

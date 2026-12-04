@@ -10,6 +10,7 @@ from django.test import Client
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.accounts.otp import issue_challenge
 from apps.accounts.phone import _key
 from apps.intents.models import FollowUpStatus, UserIntent
 from apps.intents.services import claim_guest_intent, token_hash
@@ -154,7 +155,7 @@ def test_phone_registration_claims_guest_intent_and_starts_session():
     token = uuid.uuid4()
     assert _guest(client, token, goals=["seek_opportunity"]).status_code == 201
     phone = "09121112233"
-    cache.set(_key(phone), {"code": "123456", "attempts": 0}, timeout=300)
+    issue_challenge(_key(phone), "123456", ttl=300)
     response = client.post(
         "/api/v1/auth/phone/register",
         data={

@@ -20,6 +20,7 @@ from ninja.decorators import decorate_view
 from pydantic import Field
 
 from apps.core.errors import ApiError
+from apps.core.verification import VerificationStatus
 from apps.organizations.access import identity_or_default, require_user
 from apps.organizations.models import INQUIRY_ROLES, MembershipStatus, OrganizationMember
 from apps.services.models import (
@@ -183,6 +184,21 @@ def _allowed(request: HttpRequest, inquiry: ProductInquiry, user: object) -> str
     raise ApiError("درخواست پیدا نشد.", status_code=404)
 
 
+def _assert_owner_business_active(inquiry: ProductInquiry, role: str) -> None:
+    if role != "owner":
+        return
+    organization = inquiry.owner_organization
+    if organization and (
+        not organization.is_active
+        or not organization.is_verified
+        or organization.verification_status != VerificationStatus.VERIFIED
+    ):
+        raise ApiError("این شرکت در وضعیت فعلی اجازه مدیریت درخواست‌ها را ندارد.", status_code=403)
+    seller = inquiry.owner_seller
+    if seller and seller.verification_status == VerificationStatus.SUSPENDED:
+        raise ApiError("فعالیت این کسب‌وکار تعلیق شده است.", status_code=403)
+
+
 def _queryset():
     return ProductInquiry.objects.select_related(
         "listing",
@@ -287,7 +303,11 @@ def _resolve_target(target_type: str, slug: str):
         if item.valid_until and item.valid_until < date.today():
             raise ApiError("این فرصت دیگر فعال نیست.", status_code=404)
         if item.company_id:
-            if not item.company.is_active:
+            if (
+                not item.company.is_active
+                or not item.company.is_verified
+                or item.company.verification_status != VerificationStatus.VERIFIED
+            ):
                 raise ApiError("این فرصت دیگر فعال نیست.", status_code=404)
             return {"trade_opportunity": item, "owner_organization": item.company}
         if item.created_by_id:
@@ -301,11 +321,19 @@ def _resolve_target(target_type: str, slug: str):
         listing_kind=target_type,
         status=ProductListing.Status.APPROVED,
         is_active=True,
+        category__is_active=True,
     )
-    if item.seller_id and not item.seller.is_public:
+    if item.seller_id and (
+        not item.seller.is_public
+        or item.seller.verification_status != VerificationStatus.VERIFIED
+    ):
         raise ApiError("این آگهی دیگر فعال نیست.", status_code=404)
     if item.organization_id:
-        if not item.organization.is_active:
+        if (
+            not item.organization.is_active
+            or not item.organization.is_verified
+            or item.organization.verification_status != VerificationStatus.VERIFIED
+        ):
             raise ApiError("این آگهی دیگر فعال نیست.", status_code=404)
         return {"listing": item, "owner_organization": item.organization}
     return {"listing": item, "owner_seller": item.seller}
@@ -349,7 +377,7 @@ def create(request: HttpRequest, payload: InquiryCreateIn) -> Status[InquiryDeta
         raise ApiError("نمی‌توانید برای آگهی خودتان درخواست بفرستید.", status_code=403)
     key = f"inquiry-submit:{user.pk}:{payload.target_type}:{payload.target_slug}"
     if not cache.add(key, "1", timeout=5):
-        raise ApiError("چند لحظه پیش درخواست ارسال کرده‌اید.", status_code=429)
+        raise ApiError("چند لحظه پیش درخواست ارسال کرده‌اید.", status_code=429, retry_after=5)
     now = timezone.now()
     inquiry = ProductInquiry(
         buyer=user,
@@ -510,8 +538,10 @@ def change_status(
         inquiry = get_object_or_404(
             _queryset().select_for_update(of=("self",)), public_id=public_id
         )
-        if _allowed(request, inquiry, user) != "owner":
+        role = _allowed(request, inquiry, user)
+        if role != "owner":
             raise ApiError("فقط مالک می‌تواند وضعیت را تغییر دهد.", status_code=403)
+        _assert_owner_business_active(inquiry, role)
         transitions = {
             "new": {"reviewing", "accepted", "rejected"},
             "reviewing": {"accepted", "rejected"},
@@ -546,16 +576,19 @@ def reply(
     if len(body) < 2:
         raise ApiError("متن پیام کوتاه است.")
     key = f"inquiry-message:{user.pk}:{public_id}"
+    rate_reserved = False
     try:
         with transaction.atomic():
             inquiry = get_object_or_404(
                 _queryset().select_for_update(of=("self",)), public_id=public_id
             )
             role = _allowed(request, inquiry, user)
+            _assert_owner_business_active(inquiry, role)
             if inquiry.status in {"rejected", "closed"}:
                 raise ApiError("گفت‌وگوی این درخواست بسته است.")
             if not cache.add(key, "1", timeout=3):
-                raise ApiError("پیام قبلی هنوز در حال ثبت است.", status_code=429)
+                raise ApiError("پیام قبلی هنوز در حال ثبت است.", status_code=429, retry_after=3)
+            rate_reserved = True
             now = timezone.now()
             InquiryMessage.objects.create(inquiry=inquiry, sender=user, body=body)
             inquiry.last_activity_at = now
@@ -568,7 +601,8 @@ def reply(
                 owner=role == "applicant",
             )
     except Exception:
-        cache.delete(key)
+        if rate_reserved:
+            cache.delete(key)
         raise
     return Status(201, detail(request, public_id))
 

@@ -71,7 +71,8 @@ describe('IndividualRegistrationWizard', () => {
 
   it('restores a saved profile from the authenticated API without browser storage', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
-    installFetch({
+    document.cookie = 'csrftoken=individual-draft-test; path=/'
+    const fetchMock = installFetch({
       id: 4,
       display_name: 'کارگاه ذخیره‌شده',
       first_name: 'مینا',
@@ -109,5 +110,14 @@ describe('IndividualRegistrationWizard', () => {
     )
     expect(screen.getByText(/درخواست پیشین نیازمند اصلاح است/)).toHaveTextContent('مدرک واضح نیست')
     expect(localStorage.length).toBe(0)
+    await userEvent.type(screen.getByRole('textbox', { name: /نام نمایشی کسب‌وکار/ }), ' نو')
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/v1/business/individual') &&
+      (init as RequestInit | undefined)?.method === 'PATCH',
+    )).toBe(true), { timeout: 10000 })
+    expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/v1/business/individual') &&
+      (init as RequestInit | undefined)?.method === 'POST',
+    )).toBe(false)
   })
 })

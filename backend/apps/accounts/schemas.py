@@ -35,6 +35,11 @@ class PasswordResetConfirmIn(Schema):
     password: str
 
 
+class PasswordChangeIn(Schema):
+    current_password: str
+    new_password: str
+
+
 class PhoneOtpIn(Schema):
     phone: str
     email: str = ""

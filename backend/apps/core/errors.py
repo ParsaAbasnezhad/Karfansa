@@ -36,12 +36,14 @@ class ApiError(Exception):
         status_code: int = HTTPStatus.BAD_REQUEST,
         code: str | None = None,
         details: list[dict[str, object]] | None = None,
+        retry_after: int | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.status_code = int(status_code)
         self.code = code or _CODES_BY_STATUS.get(HTTPStatus(self.status_code), "error")
         self.details = details
+        self.retry_after = retry_after
 
 
 def error_payload(
@@ -62,7 +64,10 @@ def register_exception_handlers(api: NinjaAPI) -> None:
 
     @api.exception_handler(ApiError)
     def handle_api_error(request: HttpRequest, exc: ApiError) -> HttpResponse:
-        return respond(request, exc.status_code, exc.code, exc.message, exc.details)
+        response = respond(request, exc.status_code, exc.code, exc.message, exc.details)
+        if exc.status_code == HTTPStatus.TOO_MANY_REQUESTS and exc.retry_after is not None:
+            response["Retry-After"] = str(max(0, exc.retry_after))
+        return response
 
     @api.exception_handler(ValidationError)
     def handle_validation_error(request: HttpRequest, exc: ValidationError) -> HttpResponse:

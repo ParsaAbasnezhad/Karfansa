@@ -57,6 +57,7 @@ def _throttle(request: HttpRequest, prefix: str, limit: int) -> None:
         raise ApiError(
             "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.",  # noqa: RUF001
             status_code=429,
+            retry_after=3600,
         )
 
 

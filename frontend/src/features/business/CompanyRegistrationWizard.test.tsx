@@ -21,10 +21,12 @@ function response(body: unknown, status = 200) {
 }
 
 function installFetch(companies: unknown[] = []) {
-  const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
+  const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     if (url.endsWith('/v1/auth/me')) return response(user)
     if (url.endsWith('/v1/business/organizations')) return response(companies)
+    if (url.endsWith('/v1/business/organizations/company-1') && init?.method === 'PATCH')
+      return response(companies[0])
     if (url.includes('/v1/geography/countries/'))
       return response([{ id: 1, iso2: 'IR', name_fa: 'ایران' }])
     if (url.includes('/v1/geography/provinces/'))
@@ -65,7 +67,8 @@ describe('CompanyRegistrationWizard', () => {
 
   it('restores a rejected company draft from the authenticated API', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
-    installFetch([
+    document.cookie = 'csrftoken=company-draft-test; path=/'
+    const fetchMock = installFetch([
       {
         id: 'company-1',
         name: 'شرکت بازیابی‌شده',
@@ -111,5 +114,14 @@ describe('CompanyRegistrationWizard', () => {
       'مدرک ثبت نیازمند اصلاح است.',
     )
     expect(localStorage.length).toBe(0)
+    await userEvent.type(screen.getByRole('textbox', { name: /نام رسمی شرکت/ }), ' نو')
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/v1/business/organizations/company-1') &&
+      (init as RequestInit | undefined)?.method === 'PATCH',
+    )).toBe(true), { timeout: 10000 })
+    expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/v1/business/organizations') &&
+      (init as RequestInit | undefined)?.method === 'POST',
+    )).toBe(false)
   })
 })

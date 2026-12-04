@@ -103,10 +103,11 @@ def identity_or_default(request: HttpRequest, user: User) -> ActiveIdentity | No
     raw = request.session.get(SESSION_KEY)
     active = load_active_identity(request, user)
     if isinstance(raw, dict) and active is None:
-        raise ApiError(
-            "هویت فعال معتبر نیست. از داشبورد هویت دیگری انتخاب کنید.",
-            status_code=403,
-        )
+        # A membership can be removed while another browser tab still holds the
+        # selected identity. Discard that stale selection so unrelated account
+        # and registration operations remain available.
+        request.session.pop(SESSION_KEY, None)
+        request.session.modified = True
     if active is not None:
         return active
     seller = _seller_for(user)

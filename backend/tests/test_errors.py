@@ -23,6 +23,11 @@ def raise_not_found(request: object) -> None:
     raise Http404
 
 
+@api.get("/rate-limited")
+def raise_rate_limited(request: object) -> None:
+    raise ApiError("Please try later.", status_code=429, retry_after=60)
+
+
 @api.get("/typed")
 def typed(request: object, count: int) -> dict[str, int]:
     return {"count": count}
@@ -52,6 +57,14 @@ def test_not_found_uses_the_envelope(api_client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
+
+
+def test_rate_limit_includes_retry_after(api_client: TestClient) -> None:
+    response = api_client.get("/rate-limited")
+
+    assert response.status_code == 429
+    assert response["Retry-After"] == "60"
+    assert response.json()["error"]["code"] == "rate_limited"
 
 
 def test_validation_error_is_422_with_details(api_client: TestClient) -> None:
