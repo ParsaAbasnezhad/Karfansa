@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, ty
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { apiPost, ApiError } from '@/lib/api-client'
+import { trackPublicEvent } from '@/seo/analytics'
 
 export type InquiryTargetType = 'trade' | 'product' | 'service' | 'transport_company'
 type Field = 'category' | 'subject' | 'message'
@@ -240,6 +241,7 @@ export function CollaborationRequestDialog({ targetType, slug, title, ownerName,
         message: draft.message.trim(),
         client_key: clientKey.current,
       })
+        trackPublicEvent('generate_lead')
       onSubmitted()
       clearInquiryDraft(storageKey)
       setSent(true)

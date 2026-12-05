@@ -31,7 +31,7 @@ def liveness(request: HttpRequest) -> dict[str, object]:
 )
 @decorate_view(never_cache)
 def readiness(request: HttpRequest) -> Status[dict[str, object]]:
-    """The service can do real work: database and Redis respond."""
+    """The database, Redis, and required production frontend bundle are usable."""
     results = health.run_checks()
     checks = {result.name: ("ok" if result.ok else "error") for result in results}
     if all(result.ok for result in results):

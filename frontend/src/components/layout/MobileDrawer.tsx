@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { AppLink } from '@/components/AppLink'
 import { SearchForm } from '@/features/home/SearchForm'
 import { Icon } from '@/features/home/icons'
-import { DRAWER_LINKS, NAV, SOCIAL, TRENDING, URLS } from '@/lib/site'
+import { DRAWER_LINKS, isActiveNavRoute, NAV, SOCIAL, TRENDING, URLS } from '@/lib/site'
 import { Logo } from './Logo'
 import { PwaPromoCard } from '@/pwa/PwaInstallButton'
 
@@ -27,19 +27,49 @@ export function MobileDrawer({ open, onClose, today, time, authenticated }: Prop
 
   useEffect(() => {
     if (!open) return undefined
-    closeRef.current?.focus({ preventScroll: true })
+    // The panel starts as inert and offscreen. Wait for its opening styles before
+    // moving focus, otherwise Chromium may leave focus on the document body.
+    const focusFrame = requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }))
+    const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) onClose()
+      if (document.querySelector('dialog[open]')) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+      }
+      if (e.key !== 'Tab' || !asideRef.current) return
+      const controls = Array.from(
+        asideRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.getClientRects().length > 0)
+      if (!controls.length) return
+      const first = controls[0]
+      const last = controls[controls.length - 1]
+      if (
+        e.shiftKey &&
+        (document.activeElement === first || !asideRef.current.contains(document.activeElement))
+      ) {
+        e.preventDefault()
+        last.focus()
+      } else if (
+        !e.shiftKey &&
+        (document.activeElement === last || !asideRef.current.contains(document.activeElement))
+      ) {
+        e.preventDefault()
+        first.focus()
+      }
     }
-    const mq = matchMedia('(min-width:641px)')
+    const mq = matchMedia('(min-width: 1200px)')
     const onMq = (e: MediaQueryListEvent) => {
       if (e.matches) onClose()
     }
     document.addEventListener('keydown', onKey)
     mq.addEventListener('change', onMq)
     return () => {
-      document.body.style.overflow = ''
+      cancelAnimationFrame(focusFrame)
+      document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKey)
       mq.removeEventListener('change', onMq)
     }
@@ -48,7 +78,12 @@ export function MobileDrawer({ open, onClose, today, time, authenticated }: Prop
   return (
     <>
       <div className={'scrim' + (open ? ' open' : '')} onClick={onClose} aria-hidden="true" />
-      <aside ref={asideRef} className={'drawer' + (open ? ' open' : '')} aria-label="منوی کارفنسا">
+      <aside
+        id="site-navigation-drawer"
+        ref={asideRef}
+        className={'drawer' + (open ? ' open' : '')}
+        aria-label="منوی کارفنسا"
+      >
         <div className="dh">
           <div className="row">
             <Logo />
@@ -82,7 +117,8 @@ export function MobileDrawer({ open, onClose, today, time, authenticated }: Prop
               <AppLink
                 key={n.href}
                 href={n.href}
-                className={n.href === pathname ? 'on' : ''}
+                className={isActiveNavRoute(n.href, pathname) ? 'on' : ''}
+                aria-current={isActiveNavRoute(n.href, pathname) ? 'page' : undefined}
                 onClick={onClose}
               >
                 <span className="ti">
@@ -107,7 +143,7 @@ export function MobileDrawer({ open, onClose, today, time, authenticated }: Prop
           <div className="dt">کارفنسا</div>
           <div className="dlinks">
             {DRAWER_LINKS.map((l) => (
-              <AppLink key={l.href} href={l.href} onClick={onClose}>
+              <AppLink key={`${l.href}-${l.label}`} href={l.href} onClick={onClose}>
                 {l.label}
               </AppLink>
             ))}
@@ -128,7 +164,7 @@ export function MobileDrawer({ open, onClose, today, time, authenticated }: Prop
           )}
           <div className="row2">
             <div className="dsoc">
-              {SOCIAL.slice(0, 3).map((s) => (
+              {SOCIAL.map((s) => (
                 <a
                   key={s.icon}
                   href={s.href}

@@ -5,6 +5,11 @@ os.environ.setdefault("DJANGO_SECRET_KEY", "test-only-secret-key-not-for-any-rea
 from .base import *  # noqa: F403
 
 DEBUG = False
+# Docker tests use PostgreSQL. An opt-in local SQLite database lets the test
+# suite run where the Compose services are unavailable.
+if os.environ.get("KARFANSA_TEST_SQLITE") == "1":
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
+
 ALLOWED_HOSTS = ["testserver", "localhost"]
 MANAGEMENT_ALLOWED_HOSTS = ["testserver", "localhost"]
 MANAGEMENT_MFA_REQUIRED = False

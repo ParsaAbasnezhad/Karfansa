@@ -217,7 +217,7 @@ export function ProfileHero({
   return (
     <header className={`kd-hero kd-hero--${variant}`}>
       <div className="kd-hero-cover">
-        {coverImage && <img src={coverImage} alt="" />}
+        {coverImage && <img src={coverImage} alt="" loading="eager" fetchPriority="high" decoding="async" />}
       </div>
       <div className="kd-hero-body">
         <div className={`kd-hero-mark${variant === 'person' ? ' kd-hero-mark--person' : ''}`}>

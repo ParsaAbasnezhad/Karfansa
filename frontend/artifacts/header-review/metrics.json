@@ -1,0 +1,2499 @@
+[
+  {
+    "width": 320,
+    "documentWidth": 320,
+    "bodyWidth": 320,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 320,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 320,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 320,
+          "h": 120,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 239,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 530,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 239,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 530,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 12,
+          "y": 60,
+          "w": 296,
+          "h": 50,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 94,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 44,
+          "h": 44,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 326,
+          "y": 0,
+          "w": 294,
+          "h": 900,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 320,
+          "h": 900,
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 121,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی",
+    "drawerOpen": {
+      "open": true,
+      "inert": false,
+      "x": 25.609375,
+      "right": 320,
+      "width": 294.390625,
+      "bodyOverflow": "hidden",
+      "activeTag": "BUTTON",
+      "activeClass": "dclose",
+      "activeLabel": "بستن منو"
+    },
+    "drawerFocusTrap": {
+      "backwardWrap": true,
+      "forwardWrap": true,
+      "controlCount": 31
+    },
+    "drawerEscape": {
+      "closed": true,
+      "bodyOverflow": ""
+    },
+    "drawerBackdrop": {
+      "closed": true,
+      "bodyOverflow": ""
+    },
+    "drawerNavigate": {
+      "path": "/companies/",
+      "drawerClosed": true,
+      "bodyOverflow": "",
+      "targetHref": "/companies/"
+    }
+  },
+  {
+    "width": 360,
+    "documentWidth": 360,
+    "bodyWidth": 360,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 360,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 360,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 360,
+          "h": 120,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 279,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 607,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 279,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 607,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 12,
+          "y": 60,
+          "w": 336,
+          "h": 50,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 94,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 44,
+          "h": 44,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 367,
+          "y": 0,
+          "w": 331,
+          "h": 900,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 360,
+          "h": 900,
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 121,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی"
+  },
+  {
+    "width": 375,
+    "documentWidth": 375,
+    "bodyWidth": 375,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 375,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 375,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 375,
+          "h": 120,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 294,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 636,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 294,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 636,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 12,
+          "y": 60,
+          "w": 351,
+          "h": 50,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 94,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 44,
+          "h": 44,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 382,
+          "y": 0,
+          "w": 345,
+          "h": 900,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 375,
+          "h": 900,
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 121,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی"
+  },
+  {
+    "width": 390,
+    "documentWidth": 390,
+    "bodyWidth": 390,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 120,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 309,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 665,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 309,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 665,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 12,
+          "y": 60,
+          "w": 366,
+          "h": 50,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 94,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 44,
+          "h": 44,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 397,
+          "y": 0,
+          "w": 359,
+          "h": 900,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 900,
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 121,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی",
+    "sticky": {
+      "scrollY": 600,
+      "topbarDisplay": "none",
+      "topbarHeight": 0,
+      "shellTop": 0,
+      "shellBottom": 121,
+      "shellClass": "site-header-shell"
+    },
+    "searchShortcut": "q",
+    "searchInput": {
+      "value": "test search",
+      "activeTag": "INPUT",
+      "activeId": "q"
+    },
+    "search": {
+      "path": "/",
+      "query": "",
+      "value": "test search"
+    },
+    "searchAfterRequestSubmit": {
+      "path": "/search",
+      "query": "?q=test%20search",
+      "value": "test search"
+    }
+  },
+  {
+    "width": 414,
+    "documentWidth": 414,
+    "bodyWidth": 414,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 414,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 414,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 414,
+          "h": 120,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 333,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 712,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 333,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 712,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 12,
+          "y": 60,
+          "w": 390,
+          "h": 50,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 94,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 44,
+          "h": 44,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 422,
+          "y": 0,
+          "w": 381,
+          "h": 900,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 414,
+          "h": 900,
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 121,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی"
+  },
+  {
+    "width": 480,
+    "documentWidth": 480,
+    "bodyWidth": 480,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 480,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 480,
+          "h": 121,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 480,
+          "h": 120,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 399,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 787,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 399,
+          "y": 8,
+          "w": 69,
+          "h": 44,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 787,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 12,
+          "y": 60,
+          "w": 456,
+          "h": 50,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 94,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 44,
+          "h": 44,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 488,
+          "y": 0,
+          "w": 390,
+          "h": 900,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 480,
+          "h": 900,
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 121,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی"
+  },
+  {
+    "width": 768,
+    "documentWidth": 753,
+    "bodyWidth": 753,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 753,
+          "h": 31,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 31,
+          "w": 753,
+          "h": 123,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 31,
+          "w": 753,
+          "h": 123,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 31,
+          "w": 753,
+          "h": 122,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 661,
+          "y": 38,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 1060,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 661,
+          "y": 38,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 1060,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 17,
+          "y": 93,
+          "w": 718,
+          "h": 50,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 17,
+          "y": 40,
+          "w": 148,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 121,
+          "y": 40,
+          "w": 44,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 17,
+          "y": 40,
+          "w": 44,
+          "h": 44,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 761,
+          "y": 0,
+          "w": 390,
+          "h": 900,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 753,
+          "h": 900,
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 154,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی"
+  },
+  {
+    "width": 820,
+    "documentWidth": 805,
+    "bodyWidth": 805,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 805,
+          "h": 31,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 31,
+          "w": 805,
+          "h": 123,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 31,
+          "w": 805,
+          "h": 123,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 31,
+          "w": 805,
+          "h": 122,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 712,
+          "y": 38,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 1112,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 712,
+          "y": 38,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 1112,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 18,
+          "y": 93,
+          "w": 768,
+          "h": 50,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 18,
+          "y": 40,
+          "w": 148,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 122,
+          "y": 40,
+          "w": 44,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 18,
+          "y": 40,
+          "w": 44,
+          "h": 44,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 813,
+          "y": 0,
+          "w": 390,
+          "h": 900,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 805,
+          "h": 900,
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 154,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی",
+    "drawerOpen": {
+      "open": true,
+      "inert": false,
+      "x": 430,
+      "right": 820,
+      "width": 390,
+      "bodyOverflow": "hidden",
+      "activeTag": "BUTTON",
+      "activeClass": "dclose",
+      "activeLabel": "بستن منو"
+    },
+    "drawerFocusTrap": {
+      "backwardWrap": true,
+      "forwardWrap": true,
+      "controlCount": 31
+    },
+    "drawerEscape": {
+      "closed": true,
+      "bodyOverflow": ""
+    },
+    "drawerBackdrop": {
+      "closed": true,
+      "bodyOverflow": ""
+    },
+    "drawerNavigate": {
+      "path": "/companies/",
+      "drawerClosed": true,
+      "bodyOverflow": "",
+      "targetHref": "/companies/"
+    }
+  },
+  {
+    "width": 1024,
+    "documentWidth": 1009,
+    "bodyWidth": 1009,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1009,
+          "h": 31,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 31,
+          "w": 1009,
+          "h": 123,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 31,
+          "w": 1009,
+          "h": 123,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 31,
+          "w": 1009,
+          "h": 122,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 911,
+          "y": 38,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 1316,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 911,
+          "y": 38,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 1316,
+          "y": 12,
+          "w": 75,
+          "h": 48,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 23,
+          "y": 93,
+          "w": 963,
+          "h": 50,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 23,
+          "y": 40,
+          "w": 148,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 127,
+          "y": 40,
+          "w": 44,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 23,
+          "y": 40,
+          "w": 44,
+          "h": 44,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 1017,
+          "y": 0,
+          "w": 390,
+          "h": 900,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1009,
+          "h": 900,
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 154,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی"
+  },
+  {
+    "width": 1280,
+    "documentWidth": 1265,
+    "bodyWidth": 1265,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1265,
+          "h": 35,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 1265,
+          "h": 119,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 1265,
+          "h": 73,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 1265,
+          "h": 72,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 1149,
+          "y": 43,
+          "w": 87,
+          "h": 56,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 1149,
+          "y": 43,
+          "w": 87,
+          "h": 56,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 364,
+          "y": 48,
+          "w": 720,
+          "h": 46,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 29,
+          "y": 49,
+          "w": 269,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 156,
+          "y": 49,
+          "w": 142,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 108,
+          "w": 1265,
+          "h": 46,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 29,
+          "y": 108,
+          "w": 1207,
+          "h": 46,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 154,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی"
+  },
+  {
+    "width": 1440,
+    "documentWidth": 1425,
+    "bodyWidth": 1425,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1425,
+          "h": 35,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 1425,
+          "h": 119,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 1425,
+          "h": 73,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 1425,
+          "h": 72,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 1305,
+          "y": 43,
+          "w": 87,
+          "h": 56,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 1305,
+          "y": 43,
+          "w": 87,
+          "h": 56,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 444,
+          "y": 48,
+          "w": 720,
+          "h": 46,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 32,
+          "y": 49,
+          "w": 269,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 160,
+          "y": 49,
+          "w": 142,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 108,
+          "w": 1425,
+          "h": 46,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 32,
+          "y": 108,
+          "w": 1360,
+          "h": 46,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 154,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی",
+    "sticky": {
+      "scrollY": 600,
+      "topbarDisplay": "block",
+      "topbarHeight": 35,
+      "shellTop": 0,
+      "shellBottom": 119,
+      "shellClass": "site-header-shell"
+    }
+  },
+  {
+    "width": 1920,
+    "documentWidth": 1905,
+    "bodyWidth": 1905,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1905,
+          "h": 35,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 1905,
+          "h": 119,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 1905,
+          "h": 73,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 153,
+          "y": 35,
+          "w": 1600,
+          "h": 72,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 1629,
+          "y": 43,
+          "w": 87,
+          "h": 56,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 1629,
+          "y": 43,
+          "w": 87,
+          "h": 56,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 684,
+          "y": 48,
+          "w": 720,
+          "h": 46,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 189,
+          "y": 49,
+          "w": 269,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 316,
+          "y": 49,
+          "w": 142,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 108,
+          "w": 1905,
+          "h": 46,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 189,
+          "y": 108,
+          "w": 1528,
+          "h": 46,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 154,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی"
+  },
+  {
+    "width": 2560,
+    "documentWidth": 2545,
+    "bodyWidth": 2545,
+    "overflow": false,
+    "items": {
+      ".topbar": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 2545,
+          "h": 35,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".site-header-shell": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 2545,
+          "h": 119,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead": [
+        {
+          "x": 0,
+          "y": 35,
+          "w": 2545,
+          "h": 73,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".masthead-inner": [
+        {
+          "x": 473,
+          "y": 35,
+          "w": 1600,
+          "h": 72,
+          "display": "grid",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo": [
+        {
+          "x": 1949,
+          "y": 43,
+          "w": 87,
+          "h": 56,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".logo img": [
+        {
+          "x": 1949,
+          "y": 43,
+          "w": 87,
+          "h": 56,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".search": [
+        {
+          "x": 1004,
+          "y": 48,
+          "w": 720,
+          "h": 46,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mast-tools": [
+        {
+          "x": 509,
+          "y": 49,
+          "w": 269,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".pwa-header-install": [
+        {
+          "x": 636,
+          "y": 49,
+          "w": 142,
+          "h": 44,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".burger": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".navbar": [
+        {
+          "x": 0,
+          "y": 108,
+          "w": 2545,
+          "h": 46,
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".mainnav": [
+        {
+          "x": 509,
+          "y": 108,
+          "w": 1528,
+          "h": 46,
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".drawer": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "visible",
+          "opacity": "1"
+        }
+      ],
+      ".scrim": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visibility": "hidden",
+          "opacity": "0"
+        }
+      ]
+    },
+    "visibleHeaderOverflow": [],
+    "headerBottom": 154,
+    "scrollY": 0,
+    "errors": [],
+    "title": "کارفنسا | صفحه اصلی"
+  }
+]

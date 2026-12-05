@@ -9,7 +9,6 @@ import { InquiryActions } from '@/features/inquiries/InquiryActions'
 import { TransportCompanyMark } from './TransportCompanyMark'
 import { FleetGallery } from './FleetGallery'
 import { emailHref, instagramHref, phoneHref, telegramHref, websiteHref } from './contact-links'
-import { useCompanyPageMeta } from './useCompanyPageMeta'
 import type { TransportCompanyDetail } from './types'
 import './transportation-detail.css'
 
@@ -81,7 +80,6 @@ export function TransportationCompanyDetailPage() {
     retry: false,
   })
   const item = company.data
-  useCompanyPageMeta(item)
   const place = useMemo(() => item ? joinPlace(item.province?.name_fa, item.city?.name_fa) : '', [item])
 
   if (company.isLoading) {

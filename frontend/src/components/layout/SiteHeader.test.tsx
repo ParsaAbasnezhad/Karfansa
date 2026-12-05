@@ -54,13 +54,7 @@ describe('SiteHeader authentication actions', () => {
     const footer = within(screen.getByRole('contentinfo'))
     const bottomBar = footer.getByRole('navigation', { name: 'شبکه‌های اجتماعی کارفنسا' })
     expect(bottomBar.parentElement).toHaveClass('footer-bottom-inner')
-    for (const headerItem of [
-      'اخبار',
-      'شرکت‌ها',
-      'صفحه اصلی',
-      'تماس با ما',
-      'ورود / ثبت‌نام',
-    ]) {
+    for (const headerItem of ['اخبار', 'شرکت‌ها', 'صفحه اصلی', 'تماس با ما', 'ورود / ثبت‌نام']) {
       expect(footer.queryByRole('link', { name: headerItem })).not.toBeInTheDocument()
     }
     for (const social of [
@@ -120,5 +114,96 @@ describe('SiteHeader authentication actions', () => {
       expect(screen.queryByText('ورود / ثبت‌نام')).not.toBeInTheDocument()
       expect(screen.queryByText('ثبت‌نام')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('SiteHeader navigation and search', () => {
+  it.each(['/companies/', '/companies/example-company'])(
+    'marks the companies route active at %s',
+    async (route) => {
+      vi.stubEnv('VITE_USE_MOCK', 'true')
+      renderWithProviders(<SiteHeader />, { route })
+
+      const desktop = within(screen.getByRole('navigation', { name: 'منوی اصلی' })).getByRole(
+        'link',
+        {
+          name: 'شرکت‌ها',
+        },
+      )
+      expect(desktop).toHaveAttribute('aria-current', 'page')
+
+      await userEvent.click(screen.getByRole('button', { name: 'منو' }))
+      const drawer = screen.getByRole('complementary', { name: 'منوی کارفنسا' })
+      expect(within(drawer).getByRole('link', { name: 'شرکت‌ها' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+    },
+  )
+
+  it('opens and closes the drawer with its controls, Escape, and route navigation', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'true')
+    renderWithProviders(<SiteHeader />)
+    const menu = screen.getByRole('button', { name: 'منو' })
+    const drawer = screen.getByRole('complementary', { name: 'منوی کارفنسا' })
+
+    expect(menu).toHaveAttribute('aria-controls', drawer.id)
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(menu)
+    expect(menu).toHaveAttribute('aria-expanded', 'true')
+    expect(drawer).toHaveClass('open')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(drawer).not.toHaveClass('open')
+    expect(document.body.style.overflow).toBe('')
+
+    await userEvent.click(menu)
+    await userEvent.click(within(drawer).getByRole('link', { name: 'شرکت‌ها' }))
+    expect(drawer).not.toHaveClass('open')
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(within(drawer).getByRole('link', { name: 'شرکت‌ها' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('wraps keyboard focus between the first and last drawer controls', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'true')
+    renderWithProviders(<SiteHeader />)
+    await userEvent.click(screen.getByRole('button', { name: 'منو' }))
+
+    const drawer = screen.getByRole('complementary', { name: 'منوی کارفنسا' })
+    const controls = Array.from(
+      drawer.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    )
+    for (const control of controls) {
+      // jsdom has no layout; mark only drawer controls visible for the focus-trap check.
+      control.getClientRects = () => [new DOMRect()] as unknown as DOMRectList
+    }
+    const first = controls[0]
+    const last = controls[controls.length - 1]
+
+    last.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(first).toHaveFocus()
+
+    first.focus()
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(last).toHaveFocus()
+  })
+
+  it('keeps the slash shortcut and uses a current search placeholder', () => {
+    vi.stubEnv('VITE_USE_MOCK', 'true')
+    renderWithProviders(<SiteHeader />)
+    const search = document.getElementById('q') as HTMLInputElement
+
+    expect(search.placeholder).toContain('شرکت‌ها')
+    expect(search.placeholder).not.toContain('نمادهای بورسی')
+    fireEvent.keyDown(document, { key: '/' })
+    expect(search).toHaveFocus()
   })
 })

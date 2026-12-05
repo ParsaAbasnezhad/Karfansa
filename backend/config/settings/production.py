@@ -4,6 +4,7 @@ from .base import *  # noqa: F403
 from .base import ALLOWED_HOSTS, SECRET_KEY, env
 
 DEBUG = False
+SEO_BUNDLE_REQUIRED = True
 
 # Management login is password-only. Ignore any leftover MANAGEMENT_MFA_REQUIRED env.
 MANAGEMENT_MFA_REQUIRED = False

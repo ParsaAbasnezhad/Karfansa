@@ -10,6 +10,8 @@ import {
   type Location,
 } from 'react-router-dom'
 import { RootLayout } from '@/components/layout/RootLayout'
+import { SeoManager } from '@/seo/SeoManager'
+import { AnalyticsManager } from '@/seo/AnalyticsManager'
 import { ManagementLayout } from '@/components/management/ManagementLayout'
 import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/features/search/NotFoundPage'
@@ -17,31 +19,29 @@ import { SearchPage } from '@/features/search/SearchPage'
 import { AboutPage } from '@/features/about/AboutPage'
 import { ContactPage } from '@/features/about/ContactPage'
 import { AuthPage } from '@/features/auth/AuthPage'
-import { AccountPage } from '@/features/account/AccountPage'
-import { BusinessDashboardPage } from '@/features/business/BusinessDashboardPage'
-import { CompanyRegistrationWizard } from '@/features/business/CompanyRegistrationWizard'
-import { IndividualRegistrationWizard } from '@/features/business/IndividualRegistrationWizard'
-import { TransportRegistrationWizard } from '@/features/business/TransportRegistrationWizard'
-import { CompaniesPage } from '@/features/companies/CompaniesPage'
-import { CompanyProfilePage } from '@/features/companies/CompanyProfilePage'
-import { IndividualsPage } from '@/features/individuals/IndividualsPage'
-import { IndividualProfilePage } from '@/features/individuals/IndividualProfilePage'
-import { GuestTrackPage } from '@/features/support/GuestTrackPage'
-import { SupportCenterPage } from '@/features/support/SupportCenterPage'
-import { TicketDetailPage } from '@/features/support/TicketDetailPage'
-import { ProvincesPage } from '@/features/provinces/ProvincesPage'
-import { ProvinceDetailPage } from '@/features/provinces/ProvinceDetailPage'
-import { IndustriesPage } from '@/features/provinces/IndustriesPage'
-import { IndustryDetailPage } from '@/features/provinces/IndustryDetailPage'
-import { TradeOpportunitiesPage } from '@/features/trade/TradeOpportunitiesPage'
-import { TradeOpportunityDetailPage } from '@/features/trade/TradeOpportunityDetailPage'
-import {
-  ServicesDashboardPage,
-  ServicesLandingPage,
-  ServicesListingFormPage,
-  ServicesListingsPage,
-  ServicesProductDetailPage,
-} from '@/features/services/ServicesPages'
+const AccountPage = lazy(() => import('@/features/account/AccountPage').then(m => ({ default: m.AccountPage })))
+const BusinessDashboardPage = lazy(() => import('@/features/business/BusinessDashboardPage').then(m => ({ default: m.BusinessDashboardPage })))
+const CompanyRegistrationWizard = lazy(() => import('@/features/business/CompanyRegistrationWizard').then(m => ({ default: m.CompanyRegistrationWizard })))
+const IndividualRegistrationWizard = lazy(() => import('@/features/business/IndividualRegistrationWizard').then(m => ({ default: m.IndividualRegistrationWizard })))
+const TransportRegistrationWizard = lazy(() => import('@/features/business/TransportRegistrationWizard').then(m => ({ default: m.TransportRegistrationWizard })))
+const CompaniesPage = lazy(() => import('@/features/companies/CompaniesPage').then(m => ({ default: m.CompaniesPage })))
+const CompanyProfilePage = lazy(() => import('@/features/companies/CompanyProfilePage').then(m => ({ default: m.CompanyProfilePage })))
+const IndividualsPage = lazy(() => import('@/features/individuals/IndividualsPage').then(m => ({ default: m.IndividualsPage })))
+const IndividualProfilePage = lazy(() => import('@/features/individuals/IndividualProfilePage').then(m => ({ default: m.IndividualProfilePage })))
+const GuestTrackPage = lazy(() => import('@/features/support/GuestTrackPage').then(m => ({ default: m.GuestTrackPage })))
+const SupportCenterPage = lazy(() => import('@/features/support/SupportCenterPage').then(m => ({ default: m.SupportCenterPage })))
+const TicketDetailPage = lazy(() => import('@/features/support/TicketDetailPage').then(m => ({ default: m.TicketDetailPage })))
+const ProvincesPage = lazy(() => import('@/features/provinces/ProvincesPage').then(m => ({ default: m.ProvincesPage })))
+const ProvinceDetailPage = lazy(() => import('@/features/provinces/ProvinceDetailPage').then(m => ({ default: m.ProvinceDetailPage })))
+const IndustriesPage = lazy(() => import('@/features/provinces/IndustriesPage').then(m => ({ default: m.IndustriesPage })))
+const IndustryDetailPage = lazy(() => import('@/features/provinces/IndustryDetailPage').then(m => ({ default: m.IndustryDetailPage })))
+const TradeOpportunitiesPage = lazy(() => import('@/features/trade/TradeOpportunitiesPage').then(m => ({ default: m.TradeOpportunitiesPage })))
+const TradeOpportunityDetailPage = lazy(() => import('@/features/trade/TradeOpportunityDetailPage').then(m => ({ default: m.TradeOpportunityDetailPage })))
+const ServicesDashboardPage = lazy(() => import('@/features/services/ServicesPages').then(m => ({ default: m.ServicesDashboardPage })))
+const ServicesLandingPage = lazy(() => import('@/features/services/ServicesPages').then(m => ({ default: m.ServicesLandingPage })))
+const ServicesListingFormPage = lazy(() => import('@/features/services/ServicesPages').then(m => ({ default: m.ServicesListingFormPage })))
+const ServicesListingsPage = lazy(() => import('@/features/services/ServicesPages').then(m => ({ default: m.ServicesListingsPage })))
+const ServicesProductDetailPage = lazy(() => import('@/features/services/ServicesPages').then(m => ({ default: m.ServicesProductDetailPage })))
 
 const TransportationCompaniesPage = lazy(() =>
   import('@/features/transportation/TransportationCompaniesPage').then((mod) => ({
@@ -188,7 +188,10 @@ function AppRoutes() {
 
   return (
     <>
+      <SeoManager />
+      <AnalyticsManager />
       <div ref={siteRef} className={loginOpen ? 'site-under-auth' : undefined}>
+        <Suspense fallback={<p dir="rtl" aria-busy="true">در حال بارگذاری صفحه…</p>}>
         <Routes location={siteLocation}>
           <Route element={<ManagementLayout />}>
             <Route path="/business" element={<BusinessDashboardPage />} />
@@ -275,6 +278,7 @@ function AppRoutes() {
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
+        </Suspense>
       </div>
       {loginOpen && <AuthPage />}
     </>

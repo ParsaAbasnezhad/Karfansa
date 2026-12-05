@@ -237,3 +237,5 @@ main > :nth-child(4) {
     transition: none;
   }
 }
+.analytics-consent { position: fixed; z-index: 1000; inset: auto 1rem 1rem; max-width: 34rem; margin-inline: auto; padding: 1rem; border-radius: 1rem; background: #fff; box-shadow: 0 4px 24px #0b165533; color: #0b1655; }
+.analytics-consent button { margin-inline-end: .75rem; padding: .5rem .9rem; border-radius: .5rem; border: 1px solid currentColor; background: #fff; color: inherit; cursor: pointer; }

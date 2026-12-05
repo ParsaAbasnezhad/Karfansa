@@ -9,6 +9,15 @@ env = environ.Env()
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
+# Public SEO URLs are derived from a configured origin, never the request Host header.
+SITE_URL = env("SITE_URL", default="https://karfansa.ir").rstrip("/")
+SEO_INDEXING_ENABLED = env.bool("SEO_INDEXING_ENABLED", default=False)
+GOOGLE_SITE_VERIFICATION = env("GOOGLE_SITE_VERIFICATION", default="").strip()
+GOOGLE_VERIFICATION_FILE = env("GOOGLE_VERIFICATION_FILE", default="").strip()
+GOOGLE_VERIFICATION_CONTENT = env("GOOGLE_VERIFICATION_CONTENT", default="").strip()
+SEO_FRONTEND_INDEX_PATH = env("SEO_FRONTEND_INDEX_PATH", default="").strip()
+SEO_BUNDLE_REQUIRED = False
+
 # --- Core -----------------------------------------------------------------------------------
 SECRET_KEY: str = env("DJANGO_SECRET_KEY")
 DEBUG = False
@@ -35,6 +44,7 @@ INSTALLED_APPS = [
     "apps.contact",
     "apps.home",
     "apps.core",
+    "apps.seo.apps.SeoConfig",
     "apps.intents",
     "apps.analysis",
     "apps.advertising",

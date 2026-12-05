@@ -398,7 +398,7 @@ export function AnalysisDetailPage() {
 
       {item.cover_image && (
         <figure className="analysis-detail-cover">
-          <img src={item.cover_image} alt="" loading="eager" />
+          <img src={item.cover_image} alt="" loading="eager" fetchPriority="high" decoding="async" />
         </figure>
       )}
 

@@ -5,7 +5,10 @@ from dataclasses import dataclass
 
 import redis
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
+
+from apps.seo.bundle import load_bundle
 
 logger = logging.getLogger(__name__)
 
@@ -39,5 +42,17 @@ def check_redis() -> CheckResult:
     return CheckResult("redis", ok=True)
 
 
+def check_seo_frontend_bundle() -> CheckResult:
+    try:
+        load_bundle()
+    except ImproperlyConfigured:
+        logger.exception("SEO frontend bundle readiness check failed")
+        return CheckResult("seo_frontend_bundle", ok=False)
+    return CheckResult("seo_frontend_bundle", ok=True)
+
+
 def run_checks() -> list[CheckResult]:
-    return [check_database(), check_redis()]
+    results = [check_database(), check_redis()]
+    if settings.SEO_BUNDLE_REQUIRED:
+        results.append(check_seo_frontend_bundle())
+    return results

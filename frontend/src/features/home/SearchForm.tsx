@@ -51,7 +51,7 @@ export function SearchForm({ variant, onDone }: Props) {
         type="search"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="جستجو در شرکت‌ها، فرصت‌های تجاری و نمادهای بورسی..."
+        placeholder="جستجو در شرکت‌ها، فرصت‌های تجاری و محصولات..."
         aria-label="جستجو"
       />
       <kbd>/</kbd>

@@ -1997,6 +1997,7 @@
 .bos-transport-overview .bos-profile-state > span {
   max-width: 100%;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 .bos-transport-overview .bos-checklist li {
   min-width: 0;

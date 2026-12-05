@@ -81,6 +81,11 @@ export default defineConfig(({ mode }) => ({
     proxy: {
       '/api': { target: proxyTarget, changeOrigin: false },
       '/media': { target: proxyTarget, changeOrigin: false },
+      '/_seo': { target: proxyTarget, changeOrigin: false },
+      '/robots.txt': { target: proxyTarget, changeOrigin: false },
+      '/sitemap.xml': { target: proxyTarget, changeOrigin: false },
+      '/sitemaps': { target: proxyTarget, changeOrigin: false },
+      '^/google[A-Za-z0-9_-]+\\.html$': { target: proxyTarget, changeOrigin: false },
     },
     watch: usePolling ? { usePolling: true, interval: 300 } : undefined,
   },

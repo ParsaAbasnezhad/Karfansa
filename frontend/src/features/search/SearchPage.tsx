@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppLink } from '@/components/AppLink'
 import { apiGet } from '@/lib/api-client'
@@ -10,10 +9,6 @@ import { ErrorBox, Skeleton } from '../home/parts'
 export function SearchPage() {
   const [params] = useSearchParams()
   const q = (params.get('q') ?? '').trim()
-
-  useEffect(() => {
-    document.title = q ? `جستجوی «${q}» | کارفنسا` : 'جستجو | کارفنسا'
-  }, [q])
 
   const { data, isError, isFetching, refetch } = useQuery({
     queryKey: ['search', q],

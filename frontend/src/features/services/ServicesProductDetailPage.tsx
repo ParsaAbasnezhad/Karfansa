@@ -7,6 +7,7 @@ import { InquiryActions } from '@/features/inquiries/InquiryActions'
 import type { ProductListing, ServiceImage } from './types'
 import { ErrorState, Loading } from './shared'
 import { API } from './services.utils'
+import { trackListingView } from '@/seo/analytics'
 
 function ProductGallery({ images, title }: { images: ServiceImage[]; title: string }) {
   const [active, setActive] = useState(0)
@@ -47,7 +48,7 @@ function ProductGallery({ images, title }: { images: ServiceImage[]; title: stri
         onClick={() => setOpen(true)}
         aria-label={`بزرگ‌نمایی ${current.alt_text || title}`}
       >
-        <img src={current.url} alt={current.alt_text || title} />
+        <img src={current.url} alt={current.alt_text || title} loading="eager" fetchPriority="high" decoding="async" />
         <span>برای دیدن تصویر کلیک کنید</span>
       </button>
       {images.length > 1 && (
@@ -61,7 +62,7 @@ function ProductGallery({ images, title }: { images: ServiceImage[]; title: stri
               aria-pressed={imageIndex === index}
               onClick={() => setActive(imageIndex)}
             >
-              <img src={image.url} alt="" />
+              <img src={image.url} alt="" loading="lazy" decoding="async" />
             </button>
           ))}
         </div>
@@ -112,6 +113,9 @@ export function ServicesProductDetailPage() {
     ),
     enabled: Boolean(slug),
   })
+  useEffect(() => {
+    if (query.data) trackListingView(`/services/listings/${query.data.slug}`, query.data.listing_kind || 'product')
+  }, [query.data])
   if (query.isPending) return <div className="svc-page" dir="rtl"><Loading /></div>
   if (query.isError) return <div className="svc-page" dir="rtl"><ErrorState error={query.error} /></div>
   const item = query.data

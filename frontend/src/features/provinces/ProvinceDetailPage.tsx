@@ -166,7 +166,7 @@ export function ProvinceDetailPage() {
     <div className="provinces-page province-detail" dir="rtl">
       <header className="province-detail-hero">
         {data.featured_image && (
-          <img className="province-featured-image" src={data.featured_image} alt="" />
+          <img className="province-featured-image" src={data.featured_image} alt="" loading="eager" fetchPriority="high" decoding="async" />
         )}
         <div className="province-detail-hero-copy">
           <nav className="province-breadcrumb" aria-label="مسیر صفحه">

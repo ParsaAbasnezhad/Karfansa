@@ -1,4 +1,4 @@
-"""Container health check: calls the liveness endpoint with a Host header Django will accept.
+"""Container health check: call readiness in production, liveness in development.
 
 Exit code 0 = healthy. Uses only the standard library so it runs in any image stage.
 """
@@ -9,7 +9,8 @@ import urllib.request
 
 PORT = os.environ.get("PORT", "8000")
 HOST = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost").split(",")[0].strip().lstrip(".")
-URL = f"http://127.0.0.1:{PORT}/api/v1/health/"
+PROBE = "ready/" if os.environ.get("DJANGO_SETTINGS_MODULE") == "config.settings.production" else ""
+URL = f"http://127.0.0.1:{PORT}/api/v1/health/{PROBE}"
 
 
 def main() -> int:

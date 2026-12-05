@@ -40,10 +40,26 @@ def test_no_missing_migrations() -> None:
     call_command("makemigrations", "--check", "--dry-run")
 
 
-def test_production_settings_pass_deploy_checks() -> None:
-    result = _manage("check", "--deploy", "--fail-level", "WARNING", env=_production_env())
+def test_production_settings_pass_deploy_checks(vite_bundle) -> None:
+    result = _manage(
+        "check",
+        "--deploy",
+        "--fail-level",
+        "WARNING",
+        env=_production_env(SEO_FRONTEND_INDEX_PATH=str(vite_bundle["index"])),
+    )
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_production_rejects_missing_frontend_bundle(tmp_path) -> None:
+    result = _manage(
+        "check",
+        env=_production_env(SEO_FRONTEND_INDEX_PATH=str(tmp_path / "missing" / "index.html")),
+    )
+
+    assert result.returncode != 0
+    assert "seo.E001" in result.stderr
 
 
 def test_production_rejects_weak_secret_key() -> None:

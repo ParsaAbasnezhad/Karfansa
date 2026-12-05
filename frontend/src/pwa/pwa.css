@@ -31,8 +31,8 @@
   outline-offset: 3px;
 }
 .pwa-header-install {
-  min-width: 142px;
-  min-height: 44px;
+  min-width: 132px;
+  min-height: 40px;
 }
 .pwa-promo-card {
   display: grid;
@@ -301,7 +301,7 @@
   cursor: wait;
   opacity: 0.7;
 }
-@media (min-width: 641px) and (max-width: 980px) {
+@media (min-width: 768px) and (max-width: 1199px) {
   .pwa-header-install {
     width: 44px;
     min-width: 44px;
@@ -316,7 +316,7 @@
     white-space: nowrap;
   }
 }
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .pwa-header-install {
     display: none;
   }

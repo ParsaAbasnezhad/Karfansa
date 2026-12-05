@@ -24,6 +24,15 @@ export interface LinkItem {
   label: string
 }
 
+/** Highlight a public section for both its landing page and child routes. */
+export function isActiveNavRoute(href: string, pathname: string) {
+  if (!href.startsWith('/')) return false
+  const normalize = (path: string) => path.replace(/\/+$/, '') || '/'
+  const route = normalize(href)
+  const current = normalize(pathname)
+  return current === route || (route !== '/' && current.startsWith(`${route}/`))
+}
+
 export const NEWS_SITE_URL = 'https://karfansa.news.ir'
 
 export const NAV: NavItem[] = [
